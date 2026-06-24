@@ -1,0 +1,7 @@
+# Rust build artifacts
+/target
+
+# Local environment & secrets (never commit)
+.env
+*.keypair.json
+operator-keypair.json

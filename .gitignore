@@ -1,0 +1,28 @@
+# --- Rust / backend ---
+/backend/target
+/contract/target
+
+# --- Node / frontend ---
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# --- Secrets & local env (never commit) ---
+.env
+.env.*
+!.env.example
+*.keypair.json
+operator-keypair.json
+
+# --- Solana / Anchor ---
+.anchor/
+test-ledger/
+
+# --- Editor / OS ---
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,82 @@
+# frontend — agent guide
+
+> Scoped guide for the `/frontend` app. The **root [../CLAUDE.md](../CLAUDE.md) is the source of
+> truth** for product, custody/trust model, and the phased roadmap — read it first. This file
+> covers only how the frontend is built and the conventions to follow when working in it.
+
+---
+
+## What this app is
+
+The Polana UI. Users connect a Solana wallet, browse parimutuel markets, and act on them. It
+talks **mostly to our backend** REST API — not the chain directly. The only client-side signing
+is: SIWS login (message), bets/withdrawals (ed25519 **command** messages), and deposits/withdraws
+(real on-chain txs). The backend operator submits all transactions. See root §4 (custody) and §7
+(frontend design).
+
+## Stack
+
+React 19 · Vite · TypeScript · React Router v7 · TailwindCSS v4 (`@tailwindcss/vite`) · Jotai ·
+**oxlint** + **oxfmt**.
+
+Wallet + chain libs (Wallet Standard connect/sign, `@solana/kit` for any client-side RPC/encoding)
+are **added per phase** — not installed yet. Use the `solana-dev` skill conventions when wiring
+them (wallet-standard-first connect, `@solana/kit` for client code).
+
+## Layout
+
+```
+frontend/
+  index.html          # <title>Polana</title>, mounts #root
+  vite.config.ts      # react + @tailwindcss/vite plugins; dev port 5173
+  .oxlintrc.json      # lint config (react/typescript/unicorn plugins)
+  src/
+    main.tsx          # mounts <RouterProvider>
+    router.tsx        # route table (see below)
+    App.tsx           # layout shell: nav + <Outlet> + footer
+    index.css         # `@import "tailwindcss"` + base dark theme
+    pages/            # MarketList, MarketDetail, Portfolio, Admin
+    state/atoms.ts    # Jotai atoms
+```
+
+### Routes (root §7)
+
+`/` → MarketList · `/markets/:id` → MarketDetail (+ place bet) · `/portfolio` → balance/bets +
+deposit/withdraw · `/admin` → admin-gated (create/lock/resolve). All nest under `App` via
+`<Outlet>`.
+
+### State (Jotai, `src/state/atoms.ts`)
+
+`walletAtom` (pubkey | null) · `sessionAtom` (JWT | null) · `balanceAtom` (`bigint` lamports) ·
+`marketsAtom` (`Market[]`). Add atoms here as flows land; keep components reading from atoms.
+
+## Build / run / test
+
+```bash
+npm install
+npm run dev            # http://localhost:5173
+npm run build          # tsc -b && vite build  (must stay green)
+npm run lint           # oxlint  (exit 0, no warnings)
+npm run format         # oxfmt (write) ; npm run format:check to verify in CI
+```
+
+## Conventions
+
+- **Money is integer-only** — represent token base units (lamports) as `bigint`, **never floats**
+  or `number`. Format for display only at the edge.
+- **Treat backend/chain data as untrusted** — validate shapes before rendering.
+- **Show a clear summary before any signature** (deposit tx, withdraw, or bet command) so the user
+  sees exactly what they authorize (root §7).
+- Keep components minimal and **Tailwind-only** (no heavy UI kit).
+- Run `oxfmt` + `oxlint` clean before every commit. oxfmt defaults: semicolons, double quotes —
+  don't fight the formatter.
+- Default to localnet/devnet RPC. **Never mainnet.**
+
+## Status
+
+**Phase 0 — done for the frontend.** Routing, Tailwind, Jotai atoms, and four placeholder pages
+are wired; `build`/`lint`/`format` green; dev server serves 200.
+
+Next (root §9): **Phase 4 — Frontend foundations**: layout/theme polish, wallet connect + SIWS
+login against the backend, and read-only market list + detail from `GET /markets` / `GET
+/markets/:id`. Then Phase 5 (deposit/bet/withdraw flows) and Phase 6 (admin panel).
