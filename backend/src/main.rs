@@ -1,21 +1,37 @@
 //! Polana backend entrypoint.
 //!
-//! Phase 0: an Axum "hello" server with a health endpoint and env-based config.
-//! Layered structure (routes → handlers → services → repositories + chain) grows
-//! from here as later phases land — see CLAUDE.md §6.
+//! Phase 2: layered Axum app (routes → handlers → repo + auth) over Postgres,
+//! with SIWS→JWT auth and read-only market endpoints. See CLAUDE.md §6.
 
+mod auth;
 mod config;
+mod db;
 mod error;
+mod models;
+mod repo;
 mod routes;
+mod state;
+
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use config::Config;
+use state::AppState;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     init_tracing();
 
     let config = Config::from_env()?;
-    let app = routes::app();
+    let db = db::connect_and_migrate(&config.database_url).await?;
+
+    let state = AppState {
+        db,
+        jwt_secret: Arc::new(config.jwt_secret.clone()),
+        admin_pubkeys: Arc::new(config.admin_pubkeys.iter().cloned().collect::<HashSet<_>>()),
+    };
+
+    let app = routes::app(state);
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "polana-backend listening");

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (wallet) VALUES ($1) ON CONFLICT (wallet) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2e52bb6e543abbfe56a78ecebb907bc51884ee50a89d06443858d180dd88cc5a"
+}

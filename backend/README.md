@@ -6,28 +6,32 @@ PostgreSQL cache/index of confirmed chain state. See [../CLAUDE.md](../CLAUDE.md
 Stack: Rust, Tokio, Axum, sqlx, PostgreSQL, `anchor-client` + `solana-sdk`.
 
 ## Status
-Phase 0 — initialized. Axum skeleton (`config`, `error`, `routes/health`) builds clean and serves
-`/` + `/health`. Next: Phase 2 (sqlx migrations, SIWS+JWT, read endpoints). See
-[CLAUDE.md](CLAUDE.md) for the agent guide.
+Phase 2 — backend foundations. Layered Axum app over Postgres (sqlx, compile-time-checked +
+committed `.sqlx` offline cache), SIWS→JWT auth with an `AuthUser` extractor, and read endpoints.
+Endpoints: `GET /`, `GET /health`, `GET /markets`, `GET /markets/:id`, `POST /auth/nonce`,
+`POST /auth/verify`, `GET /me` (auth). See [CLAUDE.md](CLAUDE.md) for the agent guide.
 
 ## Prerequisites (local dev)
-- **Rust** (stable; the repo builds on 1.96). `cargo` only — no DB needed for Phase 0.
-- **PostgreSQL 14+** (from Phase 2). Quickest path with Docker:
+- **Rust** (stable; builds on 1.96).
+- **PostgreSQL 14+**. Quickest path with Docker:
   ```bash
   docker run --name polana-pg -e POSTGRES_USER=polana -e POSTGRES_PASSWORD=polana \
     -e POSTGRES_DB=polana -p 5432:5432 -d postgres:16
-  # then set DATABASE_URL=postgres://polana:polana@localhost:5432/polana in .env
   ```
-- **Solana**: the backend operator talks to a local validator (**Surfpool**, see `../contract`)
-  on `http://127.0.0.1:8899` from Phase 3.
+- **Solana**: the operator talks to a local validator (**Surfpool**, see `../contract`) from Phase 3.
 
 ## Run
 ```bash
-cp .env.example .env        # optional; HOST/PORT have defaults
-cargo run                   # http://127.0.0.1:8080
+cp .env.example .env        # set DATABASE_URL + JWT_SECRET
+cargo run                   # connects to Postgres, applies migrations, serves :8080
 curl localhost:8080/health  # {"service":"polana-backend","status":"ok"}
+curl localhost:8080/markets # [] until markets are created
 ```
 
+The build does **not** require a database — `sqlx` uses the committed `.sqlx/` offline cache.
+After changing any SQL, regenerate it: `DATABASE_URL=… cargo sqlx prepare` (needs `sqlx-cli`).
+
 ## Config
-Copy `.env.example` → `.env`. Required: `DATABASE_URL`, `RPC_URL`, `PROGRAM_ID`,
-`OPERATOR_KEYPAIR`, `JWT_SECRET`, `ADMIN_PUBKEYS`. **Never commit secrets.**
+Copy `.env.example` → `.env`. Required now: `DATABASE_URL`, `JWT_SECRET` (`ADMIN_PUBKEYS` optional).
+`RPC_URL`/`PROGRAM_ID`/`OPERATOR_KEYPAIR` arrive in Phase 3. **Never commit secrets** (`.env` is
+gitignored).

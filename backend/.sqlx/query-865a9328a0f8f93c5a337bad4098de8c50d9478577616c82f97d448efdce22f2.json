@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT market_id, creator, title, description, category, image_url,\n               status, yes_pool, no_pool, winning_side, lock_ts, resolve_ts, created_at\n        FROM markets\n        ORDER BY created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "market_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "creator",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "category",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "yes_pool",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "no_pool",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "winning_side",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "lock_ts",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "resolve_ts",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "865a9328a0f8f93c5a337bad4098de8c50d9478577616c82f97d448efdce22f2"
+}

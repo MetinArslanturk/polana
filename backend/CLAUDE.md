@@ -20,10 +20,9 @@ design).
 
 ## Stack
 
-Rust (edition 2021) · Tokio · Axum 0.7 · sqlx + PostgreSQL · `anchor-client` + `solana-sdk` ·
-`tower-http` (tracing/cors) · `tracing` · SIWS → JWT auth.
-
-sqlx, Solana, and auth dependencies are **added per phase** — they are not in `Cargo.toml` yet.
+Rust (edition 2021) · Tokio · Axum 0.7 · sqlx 0.8 + PostgreSQL · `tower-http` (tracing/cors) ·
+`tracing` · auth: `jsonwebtoken` (JWT) + `ed25519-dalek` + `bs58` (SIWS). `anchor-client` /
+`solana-sdk` arrive with the chain module in **Phase 3**.
 
 ## Layout
 
@@ -31,43 +30,61 @@ sqlx, Solana, and auth dependencies are **added per phase** — they are not in 
 backend/
   Cargo.toml
   .env.example        # copy to .env (gitignored); never commit secrets
+  migrations/         # sqlx migrations (0001_init.sql: users/markets/bets/deposits/login_nonces)
+  .sqlx/              # committed offline query cache — lets the crate build with no DB
   src/
-    main.rs           # entrypoint: load config, build router, serve
-    config.rs         # Config::from_env() — typed view of the environment
+    main.rs           # entrypoint: load config, connect+migrate DB, build router, serve
+    config.rs         # Config::from_env()
     error.rs          # AppError + IntoResponse (consistent JSON errors)
+    state.rs          # AppState { db pool, jwt_secret, admin_pubkeys }
+    db.rs             # pool setup + sqlx::migrate! at startup
+    models.rs         # DB row structs + API DTOs (money serialized as strings)
+    repo.rs           # repositories: ALL SQL lives here (compile-time-checked)
+    auth.rs           # SIWS verify, JWT issue/verify, AuthUser extractor (+ unit tests)
     routes/
-      mod.rs          # assembles the Router + shared middleware
-      health.rs       # GET / and GET /health
+      mod.rs          # assembles Router + CORS/trace middleware + state
+      health.rs       # GET / , GET /health
+      auth.rs         # POST /auth/nonce , POST /auth/verify
+      markets.rs      # GET /markets , GET /markets/:id
+      me.rs           # GET /me (auth-gated)
 ```
 
-### Target layering (root §6) — grows as phases land
+### Layering (root §6)
 
-`routes` → `handlers` → `services` (business logic) → `repositories` (sqlx) + `chain` (Solana
-client). **Keep handlers thin.** Only `routes/` exists today; add the other modules when the
-phase that needs them arrives — don't scaffold empty layers ahead of time.
+`routes` (thin handlers) → `repo` (sqlx) / `auth` (services) → `chain` (Phase 3). Keep handlers
+thin; put SQL in `repo.rs` and business logic in services.
 
 ## Build / run / test
 
 ```bash
-cargo check                 # fast type-check
-cargo build                 # debug build
-cargo run                   # starts the server on HOST:PORT (default 127.0.0.1:8080)
-cargo test                  # (no tests yet)
+cargo check                 # builds WITHOUT a DB via the .sqlx offline cache
+cargo run                   # needs Postgres reachable at DATABASE_URL; auto-runs migrations
+cargo test                  # unit tests (SIWS + JWT); no DB needed
+cargo clippy --all-targets  # keep clean
 
-# smoke test
-curl localhost:8080/health  # -> {"service":"polana-backend","status":"ok"}
+# end-to-end (needs Postgres): /health, /markets, /markets/:id, /auth/{nonce,verify}, /me
 ```
 
-Keep the build **warning-free**. Fields/types reserved for a later phase carry an explicit
-`#[allow(dead_code)]` with a comment naming the phase; remove the allow when the code is wired.
+**sqlx is compile-time-checked.** The crate builds offline against `.sqlx/`. When you add or
+change a query, run with a live DB: `DATABASE_URL=… cargo sqlx prepare` and commit the updated
+`.sqlx/`. Keep the build **warning-free** (`#[allow(dead_code)]` + phase note for not-yet-wired
+items, e.g. `Config::rpc_url`).
 
 ## Configuration
 
-All config comes from the environment via `Config::from_env()`, which loads `.env` first
-(`dotenvy`, best-effort). Only `HOST`/`PORT` have defaults today; `DATABASE_URL`, `RPC_URL`,
-`PROGRAM_ID`, `OPERATOR_KEYPAIR`, `JWT_SECRET`, `ADMIN_PUBKEYS` are declared `Option` and become
-required as their phase lands. `.env` and `*.keypair.json` are gitignored — **never commit
-secrets** (operator keypair, JWT secret).
+`Config::from_env()` loads `.env` first. Required now: `DATABASE_URL`, `JWT_SECRET`. Optional:
+`HOST`/`PORT` (defaults), `ADMIN_PUBKEYS` (comma-separated base58). `RPC_URL`/`PROGRAM_ID`/
+`OPERATOR_KEYPAIR` land in Phase 3 (still `Option`). `.env` and `*.keypair.json` are gitignored —
+**never commit secrets**.
+
+## Auth (SIWS → JWT)
+
+`POST /auth/nonce {wallet}` stores a single-use, 5-min nonce and returns the **exact message** to
+sign (server and client never disagree on bytes). `POST /auth/verify {wallet, signature}` consumes
+the nonce, verifies the ed25519 signature (`ed25519-dalek` `verify_strict`), upserts the user, and
+issues an HS256 JWT (24h). Protected handlers take the `AuthUser` extractor, which validates the
+`Authorization: Bearer <jwt>` header. This SIWS login is separate from the on-chain **command**
+signatures used for bets/withdrawals (root §4) — those are built in Phase 3.
 
 ## Conventions
 
@@ -82,10 +99,14 @@ secrets** (operator keypair, JWT secret).
 
 ## Status
 
-**Phase 0 — done for the backend.** Axum skeleton (`config`, `error`, `routes/health`),
-`.env.example`, `cargo check` green and warning-free, server boots and serves `/` + `/health`.
+**Phase 2 — Backend foundations complete.** Layered Axum app over Postgres: config loader, JSON
+error type, `migrations/0001_init.sql` (`users`/`markets`/`bets`/`deposits`/`login_nonces`),
+compile-time-checked sqlx repo + committed `.sqlx/` offline cache, SIWS→JWT auth with the
+`AuthUser` extractor, and read endpoints (`GET /markets`, `GET /markets/:id`). 2 unit tests
+(SIWS/JWT) green; full flow verified end-to-end against Postgres 16. Build is warning-free and
+works offline.
 
-Next (root §9): **Phase 2 — Backend foundations**: layered error handling + config loader (config
-loader exists), Postgres + sqlx migrations (`users`/`markets`/`bets`/`deposits`), SIWS auth
-(nonce → verify → JWT) + auth middleware, and read endpoints `GET /markets`, `GET /markets/:id`
-from the DB.
+Next (root §9): **Phase 3 — Backend ↔ chain**: the `chain` module (operator keypair,
+build/simulate/send Anchor ix, confirm), the background sync task that writes confirmed chain
+state into these tables, and command verification (attach the ed25519 sig-verify ix + serve the
+per-user nonce). That's where `anchor-client`/`solana-sdk` and the write endpoints land.

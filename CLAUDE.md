@@ -240,10 +240,10 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] IDL generated and committed (`contract/idl/polana.json` + `polana.ts`)
 
 ### Phase 2 — Backend foundations
-- [ ] Axum app skeleton, layered structure, error handling, config loader
-- [ ] Postgres + sqlx, migrations, `users`/`markets`/`bets`/`deposits` tables
-- [ ] SIWS auth: nonce → verify signature → JWT; auth middleware
-- [ ] Health + read endpoints (`GET /markets`, `GET /markets/:id`) from DB
+- [x] Axum app skeleton, layered structure, error handling, config loader
+- [x] Postgres + sqlx, migrations, `users`/`markets`/`bets`/`deposits` tables (+ `login_nonces`)
+- [x] SIWS auth: nonce → verify signature → JWT; auth middleware (`AuthUser` extractor)
+- [x] Health + read endpoints (`GET /markets`, `GET /markets/:id`) from DB
 
 ### Phase 3 — Backend ↔ chain
 - [ ] Chain module: operator keypair, build/simulate/send Anchor ix, confirm
@@ -299,6 +299,19 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-24** — **Phase 2 — Backend foundations complete.** Layered Axum app over Postgres 16.
+  `config` (requires `DATABASE_URL`/`JWT_SECRET`), JSON `AppError`, `AppState` (pool + jwt secret +
+  admin set), `db` (pool + `sqlx::migrate!` at startup). Migration `0001_init.sql`:
+  `users`/`markets`/`bets`/`deposits`/`login_nonces` (money = `BIGINT` lamports; cache vs app-data
+  columns marked). **sqlx is compile-time-checked** with a committed `.sqlx/` offline cache, so the
+  crate builds with no DB (verified `SQLX_OFFLINE=true`). **SIWS→JWT auth** (`auth.rs`):
+  `/auth/nonce` issues a single-use 5-min nonce + the exact message to sign; `/auth/verify` checks
+  the ed25519 sig (`ed25519-dalek` `verify_strict`), upserts the user, issues an HS256 JWT (24h);
+  `AuthUser` extractor guards `GET /me`. Read endpoints `GET /markets`, `GET /markets/:id` from the
+  cache (amounts serialized as strings). 2 unit tests (SIWS/JWT) green; full flow verified
+  end-to-end vs Postgres (nonce→sign→verify→/me, replay rejected, 404/401 paths). Clippy clean.
+  Local dev DB via Docker `polana-pg`. Note: this SIWS login is distinct from the on-chain
+  **command** signatures (Phase 3). Next: **Phase 3 — Backend ↔ chain**.
 - **2026-06-24** — **Claim refinement: close-on-settle + liability tracking.** `claim` now closes
   the `Position` on success (`close = operator`, refunding the bet-time rent — recovers per-position
   rent at scale) instead of a `claimed` flag; double-claim is prevented by the account no longer
