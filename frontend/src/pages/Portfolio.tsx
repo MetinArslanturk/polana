@@ -15,6 +15,7 @@ import {
 import { formatSol, solToLamports } from "../lib/format";
 import { signBytesBase58, signTransactionBase64, type ConnectedWallet } from "../lib/wallet";
 import { connectedWalletAtom, sessionAtom, walletAtom } from "../state/atoms";
+import { Empty, ErrorBox } from "../components/ui";
 
 export default function Portfolio() {
   const session = useAtomValue(sessionAtom);
@@ -55,7 +56,11 @@ export default function Portfolio() {
     <section className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold">Portfolio</h1>
-        {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+        {error && (
+          <div className="mt-2">
+            <ErrorBox message={error} />
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg border border-neutral-800 p-4">
@@ -68,7 +73,7 @@ export default function Portfolio() {
       <div>
         <h2 className="mb-3 font-medium">Open positions</h2>
         {positions.length === 0 ? (
-          <p className="text-neutral-500">No positions yet.</p>
+          <Empty>No positions yet.</Empty>
         ) : (
           <ul className="grid gap-2">
             {positions.map((p) => (
@@ -87,7 +92,7 @@ export default function Portfolio() {
       <div>
         <h2 className="mb-3 font-medium">Bet history</h2>
         {bets.length === 0 ? (
-          <p className="text-neutral-500">No bets yet.</p>
+          <Empty>No bets yet.</Empty>
         ) : (
           <ul className="grid gap-2">
             {bets.map((b) => (

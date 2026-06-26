@@ -24,10 +24,15 @@ export interface Market {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { "content-type": "application/json", ...init.headers },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { "content-type": "application/json", ...init.headers },
+    });
+  } catch {
+    throw new Error(`Cannot reach the backend at ${API_URL} — is it running?`);
+  }
   if (!res.ok) {
     let message = `request failed (${res.status})`;
     try {

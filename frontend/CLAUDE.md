@@ -83,10 +83,10 @@ npm run format         # oxfmt (write) ; npm run format:check to verify in CI
 
 ## Status
 
-**Phases 4–6 complete.** Read-only markets + SIWS login; **place-bet**/**withdraw**/**deposit**
-flows + **portfolio** reads; and the **admin panel** (`Admin` page gated on `GET /me` `is_admin`):
-`CreateMarketForm` + `ManageMarkets` (Lock / Resolve YES-NO via `/admin/*`). `MarketDetail` shows a
-`ClaimSection` once Resolved (winner + Claim winnings → `/me/claim/:id`). Three signing shapes:
-`signTextBase58` (SIWS), `signBytesBase58` (bet/withdraw commands — base58 binary),
-`signTransactionBase64` (deposit). Wallet-signing flows are build-verified (need a real browser
-wallet). Next: **Phase 7 — settlement & polish** (end-to-end resolved-market demo, edge-case UI).
+**Phases 4–7 complete.** Read-only markets + SIWS login; **place-bet**/**withdraw**/**deposit**
+flows + **portfolio** reads; **admin panel** (gated on `GET /me` `is_admin`): `CreateMarketForm` +
+`ManageMarkets` (Lock / Resolve via `/admin/*`); `ClaimSection` on resolved markets
+(`/me/claim/:id`). Shared `components/ui.tsx` (`Loading`/`Empty`/`ErrorBox`) standardizes states;
+network failures show a friendly "can't reach backend" message. Three signing shapes:
+`signTextBase58` (SIWS), `signBytesBase58` (commands), `signTransactionBase64` (deposit) — all
+build-verified (need a real browser wallet). Only **Phase 8** (stretch: USDC/fees/CI/devnet) left.

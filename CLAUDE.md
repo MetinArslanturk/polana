@@ -274,7 +274,7 @@ Each folder gets its own README describing how to build/run/test it.
       (`backend/examples/e2e_localnet.rs` + one-command `scripts/e2e-localnet.sh`)
 - [x] Edge-case rules implemented & tested (one-sided market, no winners)
       (on-chain refund rule + LiteSVM `refund_when_no_winning_side` + localnet refund in the e2e)
-- [ ] Error/empty/loading states in UI
+- [x] Error/empty/loading states in UI
 
 ### Phase 8 — Hardening (stretch)
 - [ ] Migrate asset from SOL → USDC (SPL token, ATAs, Token CPIs)
@@ -302,6 +302,13 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 7 step 2 — UI state polish → Phase 7 complete.** Extracted shared
+  `components/ui.tsx` (`Loading`/`Empty`/`ErrorBox`) and standardized the read pages
+  (`MarketList`/`MarketDetail`/`Portfolio`) on them for consistent loading/empty/error rendering.
+  `api.ts` now turns fetch network failures into a friendly "Cannot reach the backend at <url> —
+  is it running?" (verified live). All pages already had loading/empty/error + per-form
+  busy/error/success states; this unifies them. `build`/`lint`/`format` green. **Phase 7 complete.**
+  Remaining: **Phase 8 — hardening (stretch)** (USDC, protocol fee, Surfpool/CI, devnet).
 - **2026-06-26** — **Phase 7 step 1 — settlement demo + edge cases on localnet.** Extended
   `backend/examples/e2e_localnet.rs` with a second scenario proving the **refund edge case**: a
   one-sided market (only YES staked) resolved to the empty NO side refunds every bettor their own

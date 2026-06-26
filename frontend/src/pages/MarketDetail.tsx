@@ -5,6 +5,7 @@ import { claimMarket, getMarket, type Market } from "../lib/api";
 import { formatSol, shortAddress } from "../lib/format";
 import { sessionAtom } from "../state/atoms";
 import BetForm from "../components/BetForm";
+import { ErrorBox, Loading } from "../components/ui";
 
 export default function MarketDetail() {
   const { id } = useParams();
@@ -26,13 +27,13 @@ export default function MarketDetail() {
         <Link to="/" className="text-sm text-neutral-400 hover:text-neutral-100">
           ← Markets
         </Link>
-        <p className="mt-4 rounded-lg border border-red-900 bg-red-950/40 p-4 text-red-300">
-          {error}
-        </p>
+        <div className="mt-4">
+          <ErrorBox message={error} />
+        </div>
       </section>
     );
   }
-  if (!market) return <p className="text-neutral-500">Loading…</p>;
+  if (!market) return <Loading />;
 
   const yes = BigInt(market.yes_pool);
   const no = BigInt(market.no_pool);

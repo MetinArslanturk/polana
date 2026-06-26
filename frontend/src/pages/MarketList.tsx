@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMarkets, type Market } from "../lib/api";
 import { formatSol } from "../lib/format";
+import { Empty, ErrorBox, Loading } from "../components/ui";
 
 function StatusBadge({ status }: { status: Market["status"] }) {
   const color =
@@ -27,17 +28,11 @@ export default function MarketList() {
     <section>
       <h1 className="mb-6 text-2xl font-semibold">Markets</h1>
 
-      {error && (
-        <p className="rounded-lg border border-red-900 bg-red-950/40 p-4 text-red-300">
-          Failed to load markets: {error}
-        </p>
-      )}
+      {error && <ErrorBox message={error} />}
 
-      {!error && markets === null && <p className="text-neutral-500">Loading…</p>}
+      {!error && markets === null && <Loading />}
 
-      {!error && markets?.length === 0 && (
-        <p className="text-neutral-500">No markets yet — an admin can create one.</p>
-      )}
+      {!error && markets?.length === 0 && <Empty>No markets yet — an admin can create one.</Empty>}
 
       {markets && markets.length > 0 && (
         <ul className="grid gap-3">
