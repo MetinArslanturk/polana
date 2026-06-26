@@ -267,7 +267,7 @@ Each folder gets its own README describing how to build/run/test it.
 ### Phase 6 — Admin panel
 - [x] Admin-gated route
 - [x] Create market form
-- [ ] Lock + resolve controls; payout visible to users after resolve
+- [x] Lock + resolve controls; payout visible to users after resolve
 
 ### Phase 7 — Settlement & polish
 - [ ] End-to-end resolved-market demo (deposit → bet both sides → resolve → claim → withdraw)
@@ -300,6 +300,14 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 6 step 2 — lock/resolve controls + user claim → Phase 6 complete.**
+  Admin `ManageMarkets` lists all markets with status-aware controls — **Lock** (Open),
+  **Resolve YES/NO** (Locked), and the winner+pool readout (Resolved) — each calling the
+  `/admin/*` endpoints and refetching. `MarketDetail` now branches on status: bet form (Open),
+  locked notice (Locked), and a **`ClaimSection`** (Resolved) showing the winning side and a
+  **Claim winnings** button (`POST /me/claim/:id`) — payout is visible to users after resolve.
+  Verified live (preview): a seeded resolved market shows "winner YES", pools, and the claim CTA.
+  `build`/`lint`/`format` green. **Phase 6 complete.** Next: **Phase 7 — settlement & polish**.
 - **2026-06-26** — **Phase 6 step 1 — admin-gated route + create-market form.** `Admin` page
   fetches `GET /me` with the session JWT and gates on `is_admin` (shows connect/not-admin/checking
   states). `CreateMarketForm` collects market id, title, description, and a `datetime-local` lock

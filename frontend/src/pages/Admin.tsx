@@ -1,6 +1,14 @@
 import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
-import { adminCreateMarket, getMe } from "../lib/api";
+import { useCallback, useEffect, useState } from "react";
+import {
+  adminCreateMarket,
+  adminLockMarket,
+  adminResolveMarket,
+  getMarkets,
+  getMe,
+  type Market,
+} from "../lib/api";
+import { formatSol } from "../lib/format";
 import { sessionAtom } from "../state/atoms";
 
 export default function Admin() {
@@ -43,9 +51,107 @@ export default function Admin() {
       {isAdmin === null ? (
         <p className="text-neutral-500">Checking admin access…</p>
       ) : (
-        <CreateMarketForm session={session} />
+        <>
+          <CreateMarketForm session={session} />
+          <ManageMarkets session={session} />
+        </>
       )}
     </section>
+  );
+}
+
+function ManageMarkets({ session }: { session: string }) {
+  const [markets, setMarkets] = useState<Market[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const load = useCallback(() => {
+    getMarkets()
+      .then(setMarkets)
+      .catch((e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  async function act(id: number, fn: () => Promise<unknown>) {
+    setBusyId(id);
+    setError(null);
+    try {
+      await fn();
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "action failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div>
+      <h2 className="mb-3 font-medium">Manage markets</h2>
+      {error && <p className="mb-2 text-sm text-red-400">{error}</p>}
+      {markets === null ? (
+        <p className="text-neutral-500">Loading…</p>
+      ) : markets.length === 0 ? (
+        <p className="text-neutral-500">No markets yet.</p>
+      ) : (
+        <ul className="grid gap-2">
+          {markets.map((m) => (
+            <li
+              key={m.market_id}
+              className="flex items-center gap-3 rounded-lg border border-neutral-800 p-3 text-sm"
+            >
+              <span className="text-neutral-500">#{m.market_id}</span>
+              <span className="font-medium">{m.title}</span>
+              <span className="text-xs text-neutral-500">{m.status}</span>
+              <span className="ml-auto flex items-center gap-2">
+                {m.status === "Open" && (
+                  <button
+                    type="button"
+                    disabled={busyId === m.market_id}
+                    onClick={() =>
+                      void act(m.market_id, () => adminLockMarket(session, m.market_id))
+                    }
+                    className="rounded-md border border-neutral-600 px-3 py-1 text-xs hover:bg-neutral-800 disabled:opacity-50"
+                  >
+                    Lock
+                  </button>
+                )}
+                {m.status === "Locked" && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyId === m.market_id}
+                      onClick={() =>
+                        void act(m.market_id, () => adminResolveMarket(session, m.market_id, "YES"))
+                      }
+                      className="rounded-md bg-emerald-700 px-3 py-1 text-xs hover:bg-emerald-600 disabled:opacity-50"
+                    >
+                      Resolve YES
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === m.market_id}
+                      onClick={() =>
+                        void act(m.market_id, () => adminResolveMarket(session, m.market_id, "NO"))
+                      }
+                      className="rounded-md bg-rose-700 px-3 py-1 text-xs hover:bg-rose-600 disabled:opacity-50"
+                    >
+                      Resolve NO
+                    </button>
+                  </>
+                )}
+                {m.status === "Resolved" && (
+                  <span className="text-xs text-neutral-400">
+                    winner {m.winning_side} · pool{" "}
+                    {formatSol(BigInt(m.yes_pool) + BigInt(m.no_pool))} SOL
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

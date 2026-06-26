@@ -1,7 +1,9 @@
+import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getMarket, type Market } from "../lib/api";
+import { claimMarket, getMarket, type Market } from "../lib/api";
 import { formatSol, shortAddress } from "../lib/format";
+import { sessionAtom } from "../state/atoms";
 import BetForm from "../components/BetForm";
 
 export default function MarketDetail() {
@@ -61,13 +63,57 @@ export default function MarketDetail() {
       </div>
       <p className="mt-3 text-sm text-neutral-500">Total pool {formatSol(total)} SOL</p>
 
-      {market.status === "Open" ? (
-        <BetForm marketId={market.market_id} onPlaced={load} />
-      ) : (
-        <p className="mt-6 text-neutral-500">
-          This market is {market.status.toLowerCase()} — betting is closed.
-        </p>
+      {market.status === "Open" && <BetForm marketId={market.market_id} onPlaced={load} />}
+      {market.status === "Locked" && (
+        <p className="mt-6 text-neutral-500">Betting is locked — awaiting resolution.</p>
+      )}
+      {market.status === "Resolved" && (
+        <ClaimSection marketId={market.market_id} winner={market.winning_side} />
       )}
     </section>
+  );
+}
+
+function ClaimSection({ marketId, winner }: { marketId: number; winner: Market["winning_side"] }) {
+  const session = useAtomValue(sessionAtom);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function claim() {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { tx_sig } = await claimMarket(session, marketId);
+      setResult(`Claimed ✓ (${tx_sig.slice(0, 12)}…) — credited to your balance.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "claim failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 rounded-lg border border-neutral-800 p-4">
+      <p className="font-medium">
+        Resolved — winning side:{" "}
+        <span className={winner === "YES" ? "text-emerald-300" : "text-rose-300"}>{winner}</span>
+      </p>
+      {session ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void claim()}
+          className="mt-3 rounded-md bg-neutral-200 px-4 py-1.5 text-sm font-medium text-neutral-900 hover:bg-white disabled:opacity-50"
+        >
+          {busy ? "Claiming…" : "Claim winnings"}
+        </button>
+      ) : (
+        <p className="mt-2 text-sm text-neutral-500">Connect your wallet to claim any winnings.</p>
+      )}
+      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+      {result && <p className="mt-2 text-sm text-emerald-400">{result}</p>}
+    </div>
   );
 }
