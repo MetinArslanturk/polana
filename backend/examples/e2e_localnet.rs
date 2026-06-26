@@ -108,6 +108,34 @@ async fn main() -> anyhow::Result<()> {
         .await?;
     assert_eq!(chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance, 0);
 
-    println!("\n✅ e2e OK: deposit → bet → resolve → claim → withdraw all confirmed on localnet");
+    // --- Edge case: one-sided market → the empty side "wins" → everyone refunded (§3) ---
+    println!("== refund scenario (one-sided market, empty winning side)");
+    let carol = Keypair::new();
+    chain.airdrop(&carol.pubkey(), 5 * SOL).await?;
+    let refund_market = market_id + 1;
+    chain.submit(&[chain.create_market_ix(refund_market, lock_ts)]).await?;
+    chain
+        .send_user_signed(&[chain.deposit_ix(&carol.pubkey(), 2 * SOL)], &carol)
+        .await?;
+    {
+        let nonce = chain.get_user_nonce(&carol.pubkey()).await?;
+        let msg = chain.bet_command_message(&carol.pubkey(), refund_market, Side::Yes, 2 * SOL, nonce, expiry);
+        let sig = sign_command(&carol, &msg);
+        chain
+            .submit(&chain.place_bet_ixs(&carol.pubkey(), refund_market, Side::Yes, 2 * SOL, nonce, expiry, &sig))
+            .await?;
+    }
+    chain.submit(&[chain.lock_market_ix(refund_market)]).await?;
+    // Resolve NO, but nobody bet NO → winning pool is empty → refund all stakes.
+    chain.submit(&[chain.resolve_market_ix(refund_market, Side::No)]).await?;
+    chain.submit(&[chain.claim_ix(&carol.pubkey(), refund_market)]).await?;
+    assert_eq!(
+        chain.get_user_balance(&carol.pubkey()).await?.unwrap().balance,
+        2 * SOL,
+        "carol refunded her own stake when the winning side was empty"
+    );
+    println!("   carol refunded 2 SOL ✓");
+
+    println!("\n✅ e2e OK: settlement (deposit→bet→resolve→claim→withdraw) + refund edge case confirmed on localnet");
     Ok(())
 }

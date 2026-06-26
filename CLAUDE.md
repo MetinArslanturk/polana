@@ -270,8 +270,10 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] Lock + resolve controls; payout visible to users after resolve
 
 ### Phase 7 — Settlement & polish
-- [ ] End-to-end resolved-market demo (deposit → bet both sides → resolve → claim → withdraw)
-- [ ] Edge-case rules implemented & tested (one-sided market, no winners)
+- [x] End-to-end resolved-market demo (deposit → bet both sides → resolve → claim → withdraw)
+      (`backend/examples/e2e_localnet.rs` + one-command `scripts/e2e-localnet.sh`)
+- [x] Edge-case rules implemented & tested (one-sided market, no winners)
+      (on-chain refund rule + LiteSVM `refund_when_no_winning_side` + localnet refund in the e2e)
 - [ ] Error/empty/loading states in UI
 
 ### Phase 8 — Hardening (stretch)
@@ -300,6 +302,15 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 7 step 1 — settlement demo + edge cases on localnet.** Extended
+  `backend/examples/e2e_localnet.rs` with a second scenario proving the **refund edge case**: a
+  one-sided market (only YES staked) resolved to the empty NO side refunds every bettor their own
+  stake — `carol` deposits 2 SOL, bets YES, market resolves NO, claims, balance back to 2 SOL.
+  Added `scripts/e2e-localnet.sh` (one command: start validator → deploy → fund operator → run the
+  full deposit→bet→resolve→claim→withdraw + refund flow). Ran it green against `solana-test-validator`
+  (4.0.0). So the settlement demo and the §3 edge rule are both verified end-to-end on a real
+  validator (the LiteSVM `refund_when_no_winning_side` test covers it at the program level too).
+  Next step: UI error/empty/loading polish.
 - **2026-06-26** — **Phase 6 step 2 — lock/resolve controls + user claim → Phase 6 complete.**
   Admin `ManageMarkets` lists all markets with status-aware controls — **Lock** (Open),
   **Resolve YES/NO** (Locked), and the winner+pool readout (Resolved) — each calling the
