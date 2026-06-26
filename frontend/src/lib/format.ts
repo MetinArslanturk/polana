@@ -17,6 +17,18 @@ export function formatSol(lamports: string | bigint): string {
   return `${whole}.${decimals}`;
 }
 
+/** Parse a user SOL amount (e.g. "1.5") into lamports as a decimal string. Throws on bad input. */
+export function solToLamports(input: string): string {
+  const trimmed = input.trim();
+  const [whole, frac = ""] = trimmed.split(".");
+  if (!/^\d*$/.test(whole) || !/^\d*$/.test(frac) || frac.length > 9 || trimmed === "") {
+    throw new Error("enter a valid SOL amount (max 9 decimals)");
+  }
+  const lamports = BigInt(whole || "0") * LAMPORTS_PER_SOL + BigInt(frac.padEnd(9, "0") || "0");
+  if (lamports <= 0n) throw new Error("amount must be greater than zero");
+  return lamports.toString();
+}
+
 /** Shorten a base58 pubkey for display: `ABCD…WXYZ`. */
 export function shortAddress(addr: string): string {
   return addr.length > 12 ? `${addr.slice(0, 4)}…${addr.slice(-4)}` : addr;

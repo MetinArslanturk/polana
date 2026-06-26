@@ -59,6 +59,79 @@ export const authVerify = (wallet: string, signature: string) =>
   });
 
 export const getMe = (token: string) =>
-  request<{ wallet: string; is_admin: boolean }>("/me", {
-    headers: { authorization: `Bearer ${token}` },
+  request<{ wallet: string; is_admin: boolean }>("/me", authHeader(token));
+
+// --- Authed portfolio reads ---
+function authHeader(token: string): RequestInit {
+  return { headers: { authorization: `Bearer ${token}` } };
+}
+
+export interface Position {
+  market_id: number;
+  yes_amount: string;
+  no_amount: string;
+}
+export interface BetHistory {
+  id: number;
+  market_id: number;
+  side: Side;
+  amount: string;
+  status: string;
+  tx_sig: string | null;
+  created_at: string;
+}
+
+export const getBalance = (token: string) =>
+  request<{ balance: string }>("/me/balance", authHeader(token));
+export const getPositions = (token: string) =>
+  request<Position[]>("/me/positions", authHeader(token));
+export const getBetHistory = (token: string) =>
+  request<BetHistory[]>("/me/bets", authHeader(token));
+
+// --- Signed-command flows (bet / withdraw): prepare → sign → submit ---
+export interface Prepared {
+  message: string; // base58 command bytes to sign
+  nonce: number;
+  expiry: number;
+}
+
+export const betPrepare = (token: string, market_id: number, side: Side, amount: string) =>
+  request<Prepared>("/bets/prepare", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify({ market_id, side, amount }),
+  });
+
+export const betSubmit = (
+  token: string,
+  body: {
+    market_id: number;
+    side: Side;
+    amount: string;
+    nonce: number;
+    expiry: number;
+    signature: string;
+  },
+) =>
+  request<{ tx_sig: string }>("/bets", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify(body),
+  });
+
+export const withdrawPrepare = (token: string, amount: string) =>
+  request<Prepared>("/withdrawals/prepare", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify({ amount }),
+  });
+
+export const withdrawSubmit = (
+  token: string,
+  body: { amount: string; nonce: number; expiry: number; signature: string },
+) =>
+  request<{ tx_sig: string }>("/withdrawals", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify(body),
   });

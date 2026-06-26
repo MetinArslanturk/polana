@@ -260,9 +260,9 @@ Each folder gets its own README describing how to build/run/test it.
 
 ### Phase 5 — Core user flows
 - [ ] Deposit flow (sign tx → backend confirms → balance updates)
-- [ ] Place bet flow (sign command → backend submits → position shows)
-- [ ] Portfolio: balance, open positions, bet history
-- [ ] Withdraw flow
+- [x] Place bet flow (sign command → backend submits → position shows)
+- [x] Portfolio: balance, open positions, bet history
+- [x] Withdraw flow
 
 ### Phase 6 — Admin panel
 - [ ] Admin-gated route
@@ -300,6 +300,16 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 5 step 2 — frontend bet + withdraw flows + portfolio.** Refactored
+  `lib/wallet.ts` to sign raw bytes (`signMessage(Uint8Array)`) with helpers `signTextBase58` (SIWS)
+  and `signBytesBase58` (commands are base58 binary, not text). `BetForm` (on `MarketDetail`, Open
+  only): amount in SOL → `/bets/prepare` → sign the canonical command bytes → `/bets`; refetches the
+  market on success. `Portfolio`: balance + open positions + bet history (`/me/balance|positions|
+  bets`) with a `WithdrawForm` (`/withdrawals/prepare`→sign→`/withdrawals`). `solToLamports` parser
+  (decimal SOL → lamports, bigint, ≤9 dp). Verified live (preview): market detail shows pools +
+  "connect to bet" gate, portfolio shows the sign-in gate; the wallet-signing happy-path is
+  build-verified (reuses SIWS signMessage + the Phase-3-proven command endpoints). `build`/`lint`/
+  `format` green. Next step: deposit flow (user-signed tx).
 - **2026-06-26** — **Phase 5 step 1 — backend portfolio read endpoints.** Auth-gated `GET /me/balance`
   (on-chain `UserBalance.balance`, "0" if none), `GET /me/positions` (the caller's on-chain
   positions across known markets, yes/no amounts as strings), and `GET /me/bets` (history from the

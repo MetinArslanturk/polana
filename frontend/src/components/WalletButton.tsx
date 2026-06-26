@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import { authNonce, authVerify } from "../lib/api";
-import { connectWallet, listWallets } from "../lib/wallet";
+import { connectWallet, listWallets, signTextBase58 } from "../lib/wallet";
 import { shortAddress } from "../lib/format";
 import { connectedWalletAtom, sessionAtom, walletAtom } from "../state/atoms";
 import type { Wallet } from "@wallet-standard/base";
@@ -27,7 +27,7 @@ export default function WalletButton() {
       setWallet(cw.address);
 
       const { message } = await authNonce(cw.address);
-      const signature = await cw.signMessageBase58(message);
+      const signature = await signTextBase58(cw, message);
       const { token } = await authVerify(cw.address, signature);
       setSession(token);
     } catch (e) {

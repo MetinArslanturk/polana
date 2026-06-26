@@ -1,19 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getMarket, type Market } from "../lib/api";
 import { formatSol, shortAddress } from "../lib/format";
+import BetForm from "../components/BetForm";
 
 export default function MarketDetail() {
   const { id } = useParams();
   const [market, setMarket] = useState<Market | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!id) return;
     getMarket(id)
       .then(setMarket)
       .catch((e: Error) => setError(e.message));
   }, [id]);
+
+  useEffect(load, [load]);
 
   if (error) {
     return (
@@ -58,9 +61,13 @@ export default function MarketDetail() {
       </div>
       <p className="mt-3 text-sm text-neutral-500">Total pool {formatSol(total)} SOL</p>
 
-      <p className="mt-6 text-neutral-500">
-        Placing a bet (sign command → backend submits) lands in Phase 5.
-      </p>
+      {market.status === "Open" ? (
+        <BetForm marketId={market.market_id} onPlaced={load} />
+      ) : (
+        <p className="mt-6 text-neutral-500">
+          This market is {market.status.toLowerCase()} — betting is closed.
+        </p>
+      )}
     </section>
   );
 }

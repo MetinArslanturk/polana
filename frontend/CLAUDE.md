@@ -35,8 +35,9 @@ frontend/
     router.tsx        # route table (see below)
     App.tsx           # layout shell: nav + <Outlet> + footer
     index.css         # `@import "tailwindcss"` + base dark theme
-    pages/                  # MarketList, MarketDetail, Portfolio, Admin
+    pages/                  # MarketList, MarketDetail (+BetForm), Portfolio (+WithdrawForm), Admin
     components/WalletButton.tsx  # connect + SIWS login (header)
+    components/BetForm.tsx       # place bet: prepare → sign command bytes → submit
     lib/api.ts              # typed backend REST client (VITE_API_URL); money fields are strings
     lib/format.ts           # display helpers (lamports→SOL via bigint, shortAddress)
     lib/wallet.ts           # Wallet Standard discovery + connect + signMessageBase58
@@ -82,8 +83,9 @@ npm run format         # oxfmt (write) ; npm run format:check to verify in CI
 
 ## Status
 
-**Phase 4 — Frontend foundations complete.** Typed API client + read-only `MarketList`/
-`MarketDetail` (loading/error/empty; YES/NO implied % + pool size), and **wallet connect + SIWS
-login** via `WalletButton` (Wallet Standard `signMessage` → `/auth/nonce` → `/auth/verify` → JWT in
-the persisted `sessionAtom`). Verified live against the backend; the signing happy-path needs a
-real browser wallet. Next: **Phase 5** (deposit/bet/withdraw flows) and **Phase 6** (admin panel).
+**Phase 4 done; Phase 5 in progress.** Read-only markets + SIWS login (Phase 4). Phase 5 so far:
+**place-bet** (`BetForm` on `MarketDetail`) and **withdraw** (`WithdrawForm` on `Portfolio`) via the
+prepare→sign→submit command pattern (`signBytesBase58` — commands are base58 binary, distinct from
+SIWS's `signTextBase58`); **portfolio** reads balance/positions/history from `/me/*`.
+`solToLamports` parses user input. Wallet-signing flows are build-verified (need a real browser
+wallet to exercise). Remaining: **deposit** (user-signed tx). Then **Phase 6** (admin panel).
