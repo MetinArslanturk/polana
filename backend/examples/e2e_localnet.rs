@@ -1,0 +1,113 @@
+//! End-to-end Phase 3 flow against a local validator with the program deployed.
+//!
+//! Drives every instruction the backend uses, via the backend's own chain layer:
+//!   initialize → create_market → deposit (user-signed) → place_bet (signed
+//!   command, operator-submitted) → lock → resolve → claim → withdraw.
+//!
+//! Run:
+//!   RPC_URL=http://127.0.0.1:8899 \
+//!   PROGRAM_ID=<id> OPERATOR_KEYPAIR=<path> \
+//!   cargo run --example e2e_localnet
+//!
+//! Requires SQLX_OFFLINE=true at build time (it links the lib, which has the
+//! compile-time-checked queries) but never touches Postgres at runtime.
+
+use anchor_client::Signer;
+use polana::state::Side;
+use polana_backend::chain::ChainClient;
+use polana_backend::config::ChainConfig;
+use solana_keypair::Keypair;
+
+const SOL: u64 = 1_000_000_000;
+
+fn sign_command(user: &Keypair, message: &[u8]) -> [u8; 64] {
+    user.sign_message(message)
+        .as_ref()
+        .try_into()
+        .expect("64-byte signature")
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let cfg = ChainConfig {
+        rpc_url: std::env::var("RPC_URL")?,
+        program_id: std::env::var("PROGRAM_ID")?,
+        operator_keypair: std::env::var("OPERATOR_KEYPAIR")?,
+    };
+    let chain = ChainClient::new(&cfg)?;
+    println!("operator {} / program {}", chain.operator_pubkey(), chain.program_id());
+
+    chain.health_check().await?;
+    chain.ensure_initialized().await?;
+
+    let now = chrono::Utc::now().timestamp();
+    let lock_ts = now + 3600;
+    let expiry = now + 120;
+    // Unique market id per run so reruns don't collide.
+    let market_id: u64 = (now as u64) % 1_000_000_000;
+    println!("== create_market {market_id}");
+    chain.submit(&[chain.create_market_ix(market_id, lock_ts)]).await?;
+
+    // Two bettors: alice YES 2 SOL, bob NO 1 SOL.
+    let alice = Keypair::new();
+    let bob = Keypair::new();
+    for (name, kp) in [("alice", &alice), ("bob", &bob)] {
+        chain.airdrop(&kp.pubkey(), 5 * SOL).await?;
+        println!("airdropped {name} {}", kp.pubkey());
+    }
+
+    println!("== deposits (user-signed)");
+    chain
+        .send_user_signed(&[chain.deposit_ix(&alice.pubkey(), 2 * SOL)], &alice)
+        .await?;
+    chain
+        .send_user_signed(&[chain.deposit_ix(&bob.pubkey(), SOL)], &bob)
+        .await?;
+    assert_eq!(chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance, 2 * SOL);
+
+    println!("== place_bet (signed command, operator-submitted)");
+    for (kp, side, amount) in [(&alice, Side::Yes, 2 * SOL), (&bob, Side::No, SOL)] {
+        let nonce = chain.get_user_nonce(&kp.pubkey()).await?;
+        let msg = chain.bet_command_message(&kp.pubkey(), market_id, side, amount, nonce, expiry);
+        let sig = sign_command(kp, &msg);
+        chain
+            .submit(&chain.place_bet_ixs(&kp.pubkey(), market_id, side, amount, nonce, expiry, &sig))
+            .await?;
+    }
+    let market = chain.get_market(market_id).await?.unwrap();
+    assert_eq!(market.yes_pool, 2 * SOL);
+    assert_eq!(market.no_pool, SOL);
+    assert_eq!(chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance, 0);
+    println!("   pools: yes={} no={}", market.yes_pool, market.no_pool);
+
+    println!("== lock + resolve YES");
+    chain.submit(&[chain.lock_market_ix(market_id)]).await?;
+    chain.submit(&[chain.resolve_market_ix(market_id, Side::Yes)]).await?;
+
+    println!("== claim (operator on behalf of winner)");
+    chain.submit(&[chain.claim_ix(&alice.pubkey(), market_id)]).await?;
+    let alice_bal = chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance;
+    assert_eq!(alice_bal, 3 * SOL, "winner takes the whole 3 SOL pool");
+    assert!(
+        chain.get_position(market_id, &alice.pubkey()).await?.is_none(),
+        "position closed on claim"
+    );
+    // Bob (loser) cannot claim.
+    assert!(
+        chain.submit(&[chain.claim_ix(&bob.pubkey(), market_id)]).await.is_err(),
+        "loser claim should fail (NothingToClaim)"
+    );
+
+    println!("== withdraw (signed command)");
+    let nonce = chain.get_user_nonce(&alice.pubkey()).await?;
+    let amount = 3 * SOL;
+    let msg = chain.withdraw_command_message(&alice.pubkey(), amount, nonce, expiry);
+    let sig = sign_command(&alice, &msg);
+    chain
+        .submit(&chain.withdraw_ixs(&alice.pubkey(), amount, nonce, expiry, &sig))
+        .await?;
+    assert_eq!(chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance, 0);
+
+    println!("\n✅ e2e OK: deposit → bet → resolve → claim → withdraw all confirmed on localnet");
+    Ok(())
+}

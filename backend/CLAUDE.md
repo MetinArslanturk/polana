@@ -34,8 +34,11 @@ backend/
   .env.example        # copy to .env (gitignored); never commit secrets
   migrations/         # sqlx migrations (0001_init.sql: users/markets/bets/deposits/login_nonces)
   .sqlx/              # committed offline query cache — lets the crate build with no DB
+  examples/
+    e2e_localnet.rs   # full on-chain flow vs a deployed program (deposit→bet→resolve→claim→withdraw)
   src/
-    main.rs           # entrypoint: load config, connect+migrate DB, build router, serve
+    lib.rs            # pub modules + run() — bin and the example share the chain layer
+    main.rs           # thin bin: calls polana_backend::run()
     config.rs         # Config::from_env()
     error.rs          # AppError + IntoResponse (consistent JSON errors)
     state.rs          # AppState { db pool, jwt_secret, admin_pubkeys }
@@ -126,7 +129,23 @@ them base58. The wallet signs those bytes; `submit` rebuilds the message server-
 the client's), verifies the ed25519 sig (`auth::verify_signature`), then submits
 `[ed25519_verify_ix, place_bet|withdraw]` so the program's Instructions-sysvar check passes.
 
-Step 3 done: **background sync task** (`sync.rs`) — spawned at startup when chain is configured,
-refreshes each market's cache columns from chain every 5s (`GET /markets` then reflects live
-pools/status). Remaining Phase 3: **deposit** (user-signed — Phase 5 frontend / e2e) and the
-**localnet end-to-end** run (deploy via Surfpool, drive the full flow).
+**Phase 3 — Backend ↔ chain complete.** Sync task (`sync.rs`) mirrors chain → cache every 5s.
+The full flow is proven end-to-end on a local validator by `examples/e2e_localnet.rs`
+(initialize → create_market → user-signed deposit → signed-command place_bet → lock → resolve →
+claim → withdraw). The crate is a **lib + thin bin** so the example reuses the chain layer.
+
+Run the e2e locally:
+```bash
+solana-test-validator --reset                                  # localnet
+solana airdrop 100                                             # fund the deployer
+solana program deploy --program-id ../contract/target/deploy/polana-keypair.json \
+  ../contract/target/deploy/polana.so
+solana-keygen new -o /tmp/operator.json && solana airdrop 100 $(solana-keygen pubkey /tmp/operator.json)
+SQLX_OFFLINE=true RPC_URL=http://127.0.0.1:8899 \
+  PROGRAM_ID=6fcuhMvkxYbLbge6NiToVHqfj2m59EZV54Zngw8CBbwp \
+  OPERATOR_KEYPAIR=/tmp/operator.json cargo run --example e2e_localnet
+```
+
+Next (root §9): **Phase 4 — Frontend foundations** (wallet connect + SIWS against this backend,
+read-only market list/detail). The user-signed **deposit** HTTP endpoint and richer `/me` reads
+land with the Phase 5 frontend flows.

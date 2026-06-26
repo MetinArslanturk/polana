@@ -250,8 +250,8 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] Background sync task: confirm txs → write cache to Postgres
 - [x] Command verification: off-chain pre-check **and** attach the ed25519 sig-verify instruction
       to the tx so the program's on-chain check passes (track/serve the per-user `nonce`)
-- [ ] Wire `deposit`, `place_bet`, `withdraw`, admin `create/lock/resolve` end-to-end on localnet
-      (write endpoints built; deposit + localnet e2e pending)
+- [x] Wire `deposit`, `place_bet`, `withdraw`, admin `create/lock/resolve` end-to-end on localnet
+      (proven by `backend/examples/e2e_localnet.rs` against a deployed program)
 
 ### Phase 4 — Frontend foundations
 - [ ] Layout, routing, Tailwind theme, Jotai atoms
@@ -300,6 +300,21 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 3 step 4 — localnet end-to-end → Phase 3 complete.** Split the backend
+  into a **lib + thin bin** (`src/lib.rs` `run()`) so an example can reuse the chain layer. Added
+  `ChainClient` helpers `deposit_ix` (user-signed), `send_user_signed`, `airdrop`,
+  `get_user_balance`/`get_position`. New `backend/examples/e2e_localnet.rs` drives the whole flow
+  against a deployed program: initialize → create_market → **user-signed deposit** → **signed-command
+  place_bet** (operator-submitted, on-chain ed25519 verify) → lock → resolve → **claim** (winner
+  takes the 3 SOL pool, position closed; loser claim rejected) → **withdraw**. Verified on
+  `solana-test-validator` (Solana 4.0.0): deployed the program (id matches `declare_id!`), funded an
+  operator, `cargo run --example e2e_localnet` → all asserts pass. Also booted the backend with chain
+  env: RPC connected, `Config` already-initialized (idempotent), sync task running, `/health` →
+  `chain:true`. Lib `pub` items make the builders first-class API (no `dead_code` allows). Next:
+  **Phase 4 — Frontend foundations**.
+  Run e2e: start `solana-test-validator`, `solana program deploy --program-id
+  contract/target/deploy/polana-keypair.json contract/target/deploy/polana.so`, then
+  `SQLX_OFFLINE=true RPC_URL=… PROGRAM_ID=… OPERATOR_KEYPAIR=… cargo run --example e2e_localnet`.
 - **2026-06-26** — **Phase 3 step 3 — background sync task.** `sync.rs`: a Tokio task (spawned at
   startup when chain is configured, 5s interval) that mirrors confirmed on-chain market state into
   the Postgres cache — for each known `market_id` it fetches the on-chain `Market` and overwrites

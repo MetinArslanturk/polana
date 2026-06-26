@@ -111,7 +111,6 @@ impl ChainClient {
         self.operator.pubkey()
     }
 
-    #[allow(dead_code)]
     pub fn program_id(&self) -> Pubkey {
         self.program_id
     }
@@ -175,6 +174,58 @@ impl ChainClient {
         self.fetch_account(&market_pda(&self.program_id, market_id)).await
     }
 
+    /// Read a user's full balance account (unstaked balance + nonce).
+    pub async fn get_user_balance(
+        &self,
+        user: &Pubkey,
+    ) -> anyhow::Result<Option<polana::state::UserBalance>> {
+        self.fetch_account(&balance_pda(&self.program_id, user)).await
+    }
+
+    /// Read a user's position in a market.
+    pub async fn get_position(
+        &self,
+        market_id: u64,
+        user: &Pubkey,
+    ) -> anyhow::Result<Option<polana::state::Position>> {
+        self.fetch_account(&position_pda(&self.program_id, market_id, user))
+            .await
+    }
+
+    /// Airdrop to a pubkey and wait for confirmation (localnet only).
+    pub async fn airdrop(&self, pubkey: &Pubkey, lamports: u64) -> anyhow::Result<()> {
+        let sig = self.rpc.request_airdrop(pubkey, lamports).await?;
+        for _ in 0..40 {
+            if self.rpc.confirm_transaction(&sig).await.unwrap_or(false) {
+                return Ok(());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+        anyhow::bail!("airdrop not confirmed")
+    }
+
+    /// Send a transaction signed by an arbitrary user (e.g. the user-signed
+    /// `deposit`). Operator-submitted instructions use [`submit`] instead.
+    pub async fn send_user_signed(
+        &self,
+        instructions: &[Instruction],
+        user: &Keypair,
+    ) -> anyhow::Result<String> {
+        let blockhash = self.rpc.get_latest_blockhash().await.context("blockhash")?;
+        let tx = Transaction::new_signed_with_payer(
+            instructions,
+            Some(&user.pubkey()),
+            &[user],
+            blockhash,
+        );
+        let sig = self
+            .rpc
+            .send_and_confirm_transaction(&tx)
+            .await
+            .context("send_and_confirm_transaction (user-signed)")?;
+        Ok(sig.to_string())
+    }
+
     /// Rebuild the canonical command message the user must sign for a bet.
     pub fn bet_command_message(
         &self,
@@ -217,6 +268,23 @@ impl ChainClient {
                 fee_bps,
             }
             .data(),
+        }
+    }
+
+    /// `deposit` is **user-signed** (the user transfers SOL into the vault, §4),
+    /// so this is only built for the client to sign — never submitted by the
+    /// operator. Used by the localnet e2e and the Phase 5 frontend deposit flow.
+    pub fn deposit_ix(&self, user: &Pubkey, amount: u64) -> Instruction {
+        Instruction {
+            program_id: self.program_id,
+            accounts: polana::accounts::Deposit {
+                user: *user,
+                user_balance: balance_pda(&self.program_id, user),
+                vault: vault_pda(&self.program_id),
+                system_program: anchor_lang::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: polana::instruction::Deposit { amount }.data(),
         }
     }
 
