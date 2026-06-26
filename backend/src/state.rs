@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 
+use crate::chain::ChainClient;
+
 #[derive(Clone)]
 pub struct AppState {
     /// Postgres connection pool (cheap to clone — `Arc` inside).
@@ -13,6 +15,8 @@ pub struct AppState {
     pub jwt_secret: Arc<String>,
     /// Wallets allowed to use admin endpoints.
     pub admin_pubkeys: Arc<HashSet<String>>,
+    /// Solana operator; `None` runs the API read-only (no chain configured).
+    pub chain: Option<Arc<ChainClient>>,
 }
 
 impl AppState {

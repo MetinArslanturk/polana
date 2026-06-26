@@ -21,8 +21,10 @@ design).
 ## Stack
 
 Rust (edition 2021) · Tokio · Axum 0.7 · sqlx 0.8 + PostgreSQL · `tower-http` (tracing/cors) ·
-`tracing` · auth: `jsonwebtoken` (JWT) + `ed25519-dalek` + `bs58` (SIWS). `anchor-client` /
-`solana-sdk` arrive with the chain module in **Phase 3**.
+`tracing` · auth: `jsonwebtoken` (JWT) + `ed25519-dalek` + `bs58` (SIWS) · chain (Phase 3):
+`anchor-client` 1.1 + `anchor-lang` 1.0 + `solana-rpc-client`/`solana-keypair`, plus a **path
+dependency on the `polana` program crate** so we reuse its instruction/account/command types
+verbatim (no re-deriving discriminators). All solana crates align on `solana-pubkey ^3`.
 
 ## Layout
 
@@ -41,6 +43,7 @@ backend/
     models.rs         # DB row structs + API DTOs (money serialized as strings)
     repo.rs           # repositories: ALL SQL lives here (compile-time-checked)
     auth.rs           # SIWS verify, JWT issue/verify, AuthUser extractor (+ unit tests)
+    chain.rs          # ChainClient: operator keypair + RpcClient (Phase 3; build/send next step)
     routes/
       mod.rs          # assembles Router + CORS/trace middleware + state
       health.rs       # GET / , GET /health
@@ -106,7 +109,8 @@ compile-time-checked sqlx repo + committed `.sqlx/` offline cache, SIWS→JWT au
 (SIWS/JWT) green; full flow verified end-to-end against Postgres 16. Build is warning-free and
 works offline.
 
-Next (root §9): **Phase 3 — Backend ↔ chain**: the `chain` module (operator keypair,
-build/simulate/send Anchor ix, confirm), the background sync task that writes confirmed chain
-state into these tables, and command verification (attach the ed25519 sig-verify ix + serve the
-per-user nonce). That's where `anchor-client`/`solana-sdk` and the write endpoints land.
+**Phase 3 — Backend ↔ chain (in progress).** Step 1 done: `chain.rs` `ChainClient` (operator
+keypair + nonblocking `RpcClient` + startup `health_check`), wired into `AppState.chain`
+(optional). Remaining: instruction builders + simulate/send/confirm; command verification (attach
+the ed25519 sig-verify ix + serve the per-user nonce); write endpoints; background sync task that
+writes confirmed chain state into these tables.

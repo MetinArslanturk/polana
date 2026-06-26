@@ -4,6 +4,7 @@
 //! with SIWS→JWT auth and read-only market endpoints. See CLAUDE.md §6.
 
 mod auth;
+mod chain;
 mod config;
 mod db;
 mod error;
@@ -25,10 +26,27 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     let db = db::connect_and_migrate(&config.database_url).await?;
 
+    // Initialize the Solana operator if chain env is configured; otherwise the
+    // API runs read-only. A failed connectivity check warns but doesn't abort.
+    let chain = match config.chain() {
+        Some(chain_cfg) => {
+            let client = chain::ChainClient::new(&chain_cfg)?;
+            if let Err(e) = client.health_check().await {
+                tracing::warn!(error = %e, "chain RPC not reachable at startup; operator endpoints will fail until it is");
+            }
+            Some(Arc::new(client))
+        }
+        None => {
+            tracing::warn!("no chain config (RPC_URL/PROGRAM_ID/OPERATOR_KEYPAIR); running read-only");
+            None
+        }
+    };
+
     let state = AppState {
         db,
         jwt_secret: Arc::new(config.jwt_secret.clone()),
         admin_pubkeys: Arc::new(config.admin_pubkeys.iter().cloned().collect::<HashSet<_>>()),
+        chain,
     };
 
     let app = routes::app(state);

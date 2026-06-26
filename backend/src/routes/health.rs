@@ -1,6 +1,6 @@
 //! Health/liveness endpoints.
 
-use axum::{routing::get, Json, Router};
+use axum::{extract::State, routing::get, Json, Router};
 use serde_json::{json, Value};
 
 use crate::state::AppState;
@@ -15,6 +15,11 @@ async fn root() -> &'static str {
     "polana-backend: ok. See /health"
 }
 
-async fn health() -> Json<Value> {
-    Json(json!({ "service": "polana-backend", "status": "ok" }))
+async fn health(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "service": "polana-backend",
+        "status": "ok",
+        // Whether the Solana operator is configured (chain writes available).
+        "chain": state.chain.is_some(),
+    }))
 }

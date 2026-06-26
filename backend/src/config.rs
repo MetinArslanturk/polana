@@ -17,11 +17,32 @@ pub struct Config {
     pub admin_pubkeys: Vec<String>,
 
     /// Solana RPC endpoint (Phase 3).
-    #[allow(dead_code)]
     pub rpc_url: Option<String>,
     /// Deployed program id (Phase 3).
-    #[allow(dead_code)]
     pub program_id: Option<String>,
+    /// Path to the operator keypair JSON (the on-chain authority).
+    pub operator_keypair: Option<String>,
+}
+
+/// Chain settings, present only when all three chain env vars are set.
+pub struct ChainConfig {
+    pub rpc_url: String,
+    pub program_id: String,
+    pub operator_keypair: String,
+}
+
+impl Config {
+    /// The chain config if fully specified; `None` runs the API read-only (no operator).
+    pub fn chain(&self) -> Option<ChainConfig> {
+        match (&self.rpc_url, &self.program_id, &self.operator_keypair) {
+            (Some(rpc_url), Some(program_id), Some(operator_keypair)) => Some(ChainConfig {
+                rpc_url: rpc_url.clone(),
+                program_id: program_id.clone(),
+                operator_keypair: operator_keypair.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 impl Config {
@@ -57,6 +78,7 @@ impl Config {
             admin_pubkeys,
             rpc_url: std::env::var("RPC_URL").ok(),
             program_id: std::env::var("PROGRAM_ID").ok(),
+            operator_keypair: std::env::var("OPERATOR_KEYPAIR").ok(),
         })
     }
 }

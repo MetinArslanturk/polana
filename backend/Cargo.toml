@@ -47,6 +47,16 @@ ed25519-dalek = "2"
 bs58 = "0.5"
 uuid = { version = "1", features = ["v4"] }
 
+# Solana operator (Phase 3): RPC client + tx signing, version-aligned with the
+# on-chain program via anchor-client/anchor-lang 1.0. We depend on the program
+# crate itself to reuse its instruction/account/command types verbatim.
+anchor-client = { version = "1.0", features = ["async"] }
+anchor-lang = "1.0"
+polana = { path = "../contract/programs/polana", features = ["no-entrypoint"] }
+# Split solana crates used directly (versions unify with anchor-client's).
+solana-rpc-client = "3.1"
+solana-keypair = "3.1"
+
 # Error handling
 anyhow = "1"
 thiserror = "2"

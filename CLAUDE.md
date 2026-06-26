@@ -299,6 +299,17 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 3 step 1 — chain module scaffolding.** Added the Solana operator layer
+  to the backend: deps `anchor-client` 1.1 (`async`) + `anchor-lang` 1.0 + a **path dependency on
+  the `polana` program crate** (so the backend reuses the exact instruction/account/command types
+  — no re-deriving discriminators) + split crates `solana-rpc-client`/`solana-keypair`. Dependency
+  versions align on `solana-pubkey ^3` (anchor-lang and the RPC client share the same `Pubkey`
+  type). `chain.rs`: `ChainClient` loads the operator keypair, parses the program id, opens a
+  nonblocking `RpcClient` (confirmed), and exposes a startup `health_check` (RPC `get_version`).
+  `AppState.chain: Option<ChainClient>` — present only when `RPC_URL`/`PROGRAM_ID`/
+  `OPERATOR_KEYPAIR` are all set; otherwise the API runs read-only (and `GET /health` reports
+  `chain: false`). Builds offline (`.sqlx` cache), clippy clean, tests green. Next step:
+  instruction builders + simulate/send/confirm.
 - **2026-06-24** — **Phase 2 — Backend foundations complete.** Layered Axum app over Postgres 16.
   `config` (requires `DATABASE_URL`/`JWT_SECRET`), JSON `AppError`, `AppState` (pool + jwt secret +
   admin set), `db` (pool + `sqlx::migrate!` at startup). Migration `0001_init.sql`:
