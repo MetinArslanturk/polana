@@ -53,7 +53,7 @@ backend/
       health.rs       # GET / , GET /health (reports chain on/off)
       auth.rs         # POST /auth/nonce , POST /auth/verify
       markets.rs      # GET /markets , GET /markets/:id
-      me.rs           # GET /me , POST /me/claim/:market_id (auth)
+      me.rs           # GET /me , /me/balance , /me/positions , /me/bets , POST /me/claim/:id (auth)
       admin.rs        # POST /admin/markets[/:id/lock|/resolve] (admin only)
       bets.rs         # POST /bets/prepare , POST /bets (signed command flow)
       withdrawals.rs  # POST /withdrawals/prepare , POST /withdrawals

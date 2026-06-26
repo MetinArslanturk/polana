@@ -41,6 +41,43 @@ pub struct MarketDto {
     pub created_at: DateTime<Utc>,
 }
 
+/// `bets` row for a user's history.
+#[derive(Debug)]
+pub struct Bet {
+    pub id: i64,
+    pub market_id: i64,
+    pub side: String,
+    pub amount: i64,
+    pub status: String,
+    pub tx_sig: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BetDto {
+    pub id: i64,
+    pub market_id: i64,
+    pub side: String,
+    pub amount: String,
+    pub status: String,
+    pub tx_sig: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+impl From<Bet> for BetDto {
+    fn from(b: Bet) -> Self {
+        Self {
+            id: b.id,
+            market_id: b.market_id,
+            side: b.side,
+            amount: b.amount.to_string(),
+            status: b.status,
+            tx_sig: b.tx_sig,
+            created_at: b.created_at,
+        }
+    }
+}
+
 impl From<Market> for MarketDto {
     fn from(m: Market) -> Self {
         Self {

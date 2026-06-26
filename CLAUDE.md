@@ -300,6 +300,12 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 5 step 1 — backend portfolio read endpoints.** Auth-gated `GET /me/balance`
+  (on-chain `UserBalance.balance`, "0" if none), `GET /me/positions` (the caller's on-chain
+  positions across known markets, yes/no amounts as strings), and `GET /me/bets` (history from the
+  `bets` cache table). Added `repo::list_user_bets` + `Bet`/`BetDto` models; regenerated `.sqlx`.
+  Verified live: SIWS login → `/me/bets` → `200 []`; `/me/balance` → `503` when chain unconfigured.
+  Build offline, clippy clean, tests green. Next: the frontend deposit/bet/withdraw flows + portfolio.
 - **2026-06-26** — **Phase 4 step 2 — wallet connect + SIWS login → Phase 4 complete.** Added the
   Solana Wallet Standard integration (`src/lib/wallet.ts`: `getWallets` discovery filtered to
   `standard:connect` + `solana:signMessage`; `connectWallet` returns a handle whose

@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
 use crate::error::AppResult;
-use crate::models::Market;
+use crate::models::{Bet, Market};
 
 pub async fn list_markets(db: &PgPool) -> AppResult<Vec<Market>> {
     let markets = sqlx::query_as!(
@@ -69,6 +69,23 @@ pub async fn upsert_login_nonce(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// A user's bet history, newest first.
+pub async fn list_user_bets(db: &PgPool, wallet: &str) -> AppResult<Vec<Bet>> {
+    let bets = sqlx::query_as!(
+        Bet,
+        r#"
+        SELECT id, market_id, side, amount, status, tx_sig, created_at
+        FROM bets
+        WHERE wallet = $1
+        ORDER BY created_at DESC
+        "#,
+        wallet
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(bets)
 }
 
 /// All known market ids (for the sync task to refresh from chain).
