@@ -12,6 +12,11 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
+    "@solana/wallet-standard-features": "^1.4.0",
+    "@wallet-standard/app": "^1.1.1",
+    "@wallet-standard/base": "^1.1.1",
+    "@wallet-standard/features": "^1.1.1",
+    "bs58": "^6.0.0",
     "jotai": "^2.20.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

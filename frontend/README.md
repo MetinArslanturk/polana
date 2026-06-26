@@ -9,9 +9,10 @@ TypeScript · **oxlint** + **oxfmt**.
 
 ## Status
 
-Phase 4 (in progress). Read-only market list + detail fetch from the backend (`GET /markets`,
-`GET /markets/:id`) via a typed API client. `build`, `lint`, `format` green. Next: wallet connect
-+ SIWS login. Then bet/deposit/withdraw flows (Phase 5) and admin (Phase 6).
+Phase 4. Read-only market list/detail fetch from the backend (`GET /markets`, `GET /markets/:id`)
+via a typed API client, and wallet connect with SIWS login (Wallet Standard `signMessage` →
+`/auth/nonce` → `/auth/verify` → JWT). `build`, `lint`, `format` green. Next: bet/deposit/withdraw
+flows (Phase 5) and admin (Phase 6).
 
 ## Prerequisites (local dev)
 

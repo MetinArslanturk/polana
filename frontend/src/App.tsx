@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import WalletButton from "./components/WalletButton";
 
 const navItems = [
   { to: "/", label: "Markets", end: true },
@@ -30,14 +31,7 @@ export default function App() {
               {item.label}
             </NavLink>
           ))}
-          {/* Wallet connect + SIWS login land in Phase 4. */}
-          <button
-            type="button"
-            disabled
-            className="ml-2 cursor-not-allowed rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-500"
-          >
-            Connect Wallet
-          </button>
+          <WalletButton />
         </nav>
       </header>
 

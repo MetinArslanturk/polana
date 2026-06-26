@@ -255,7 +255,7 @@ Each folder gets its own README describing how to build/run/test it.
 
 ### Phase 4 — Frontend foundations
 - [x] Layout, routing, Tailwind theme, Jotai atoms
-- [ ] Wallet connect + SIWS login against backend
+- [x] Wallet connect + SIWS login against backend
 - [x] Market list + market detail (read-only)
 
 ### Phase 5 — Core user flows
@@ -300,6 +300,17 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 4 step 2 — wallet connect + SIWS login → Phase 4 complete.** Added the
+  Solana Wallet Standard integration (`src/lib/wallet.ts`: `getWallets` discovery filtered to
+  `standard:connect` + `solana:signMessage`; `connectWallet` returns a handle whose
+  `signMessageBase58` signs UTF-8 message bytes and base58-encodes the sig). `WalletButton`
+  component runs the full SIWS flow — connect → `/auth/nonce` → sign the returned message →
+  `/auth/verify` → store the JWT in `sessionAtom` (persisted via `atomWithStorage`, survives
+  reloads); shows the connected address + Disconnect, a multi-wallet picker, and graceful
+  errors/no-wallet. Atoms: `connectedWalletAtom` (live handle) + persisted `sessionAtom`. Verified
+  live (preview): button renders, no-wallet path shows the install hint, error states render; the
+  signing happy-path needs a real browser wallet (the backend SIWS endpoints were proven
+  end-to-end in Phase 2). `build`/`lint`/`format` green. Next: **Phase 5 — core user flows**.
 - **2026-06-26** — **Phase 4 step 1 — read-only market UI wired to the backend.** Added a typed
   API client (`src/lib/api.ts`, base `VITE_API_URL` → default `http://localhost:8080`; money fields
   are strings) + display helpers (`src/lib/format.ts`, lamports→SOL via `bigint`, never floats).

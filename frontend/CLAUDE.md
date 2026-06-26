@@ -35,10 +35,12 @@ frontend/
     router.tsx        # route table (see below)
     App.tsx           # layout shell: nav + <Outlet> + footer
     index.css         # `@import "tailwindcss"` + base dark theme
-    pages/            # MarketList, MarketDetail, Portfolio, Admin
-    lib/api.ts        # typed backend REST client (VITE_API_URL); money fields are strings
-    lib/format.ts     # display helpers (lamports→SOL via bigint, shortAddress)
-    state/atoms.ts    # Jotai atoms
+    pages/                  # MarketList, MarketDetail, Portfolio, Admin
+    components/WalletButton.tsx  # connect + SIWS login (header)
+    lib/api.ts              # typed backend REST client (VITE_API_URL); money fields are strings
+    lib/format.ts           # display helpers (lamports→SOL via bigint, shortAddress)
+    lib/wallet.ts           # Wallet Standard discovery + connect + signMessageBase58
+    state/atoms.ts          # Jotai: connectedWallet, wallet (addr), session (persisted), balance
 ```
 
 The backend base URL is `import.meta.env.VITE_API_URL` (default `http://localhost:8080`); set it
@@ -80,8 +82,8 @@ npm run format         # oxfmt (write) ; npm run format:check to verify in CI
 
 ## Status
 
-**Phase 4 — Frontend foundations (in progress).** Step 1 done: typed API client + read-only
-`MarketList`/`MarketDetail` fetching from `GET /markets` / `GET /markets/:id` (loading/error/empty
-states; YES/NO implied % + pool size). Verified live against the backend. Remaining: **wallet
-connect + SIWS login** (Wallet Standard `signMessage` → `/auth/nonce` → `/auth/verify` → store JWT
-in `sessionAtom`). Then Phase 5 (deposit/bet/withdraw flows) and Phase 6 (admin panel).
+**Phase 4 — Frontend foundations complete.** Typed API client + read-only `MarketList`/
+`MarketDetail` (loading/error/empty; YES/NO implied % + pool size), and **wallet connect + SIWS
+login** via `WalletButton` (Wallet Standard `signMessage` → `/auth/nonce` → `/auth/verify` → JWT in
+the persisted `sessionAtom`). Verified live against the backend; the signing happy-path needs a
+real browser wallet. Next: **Phase 5** (deposit/bet/withdraw flows) and **Phase 6** (admin panel).
