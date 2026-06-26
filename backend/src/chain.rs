@@ -204,6 +204,37 @@ impl ChainClient {
         anyhow::bail!("airdrop not confirmed")
     }
 
+    /// Build the **unsigned** deposit transaction (user is fee payer) and return
+    /// it base64-encoded for the wallet to sign. Deposit is user-signed (§4); the
+    /// wallet signs, then the backend submits via [`submit_signed_tx`].
+    pub async fn build_unsigned_deposit_tx(&self, user: &Pubkey, amount: u64) -> anyhow::Result<String> {
+        use base64::Engine as _;
+        let mut tx = Transaction::new_with_payer(&[self.deposit_ix(user, amount)], Some(user));
+        tx.message.recent_blockhash = self
+            .rpc
+            .get_latest_blockhash()
+            .await
+            .context("get_latest_blockhash")?;
+        let bytes = bincode::serialize(&tx).context("serialize deposit tx")?;
+        Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+    }
+
+    /// Submit a base64 wire-format transaction the user already signed (deposit),
+    /// confirm it, and return the signature.
+    pub async fn submit_signed_tx(&self, signed_base64: &str) -> anyhow::Result<String> {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(signed_base64)
+            .context("decode signed tx")?;
+        let tx: Transaction = bincode::deserialize(&bytes).context("deserialize signed tx")?;
+        let sig = self
+            .rpc
+            .send_and_confirm_transaction(&tx)
+            .await
+            .context("send_and_confirm_transaction (signed)")?;
+        Ok(sig.to_string())
+    }
+
     /// Send a transaction signed by an arbitrary user (e.g. the user-signed
     /// `deposit`). Operator-submitted instructions use [`submit`] instead.
     pub async fn send_user_signed(

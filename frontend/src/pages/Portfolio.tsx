@@ -2,6 +2,8 @@ import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  depositPrepare,
+  depositSubmit,
   getBalance,
   getBetHistory,
   getPositions,
@@ -11,7 +13,7 @@ import {
   type Position,
 } from "../lib/api";
 import { formatSol, solToLamports } from "../lib/format";
-import { signBytesBase58, type ConnectedWallet } from "../lib/wallet";
+import { signBytesBase58, signTransactionBase64, type ConnectedWallet } from "../lib/wallet";
 import { connectedWalletAtom, sessionAtom, walletAtom } from "../state/atoms";
 
 export default function Portfolio() {
@@ -59,6 +61,7 @@ export default function Portfolio() {
       <div className="rounded-lg border border-neutral-800 p-4">
         <div className="text-sm text-neutral-400">Unstaked balance</div>
         <div className="mt-1 text-2xl font-semibold">{formatSol(balance)} SOL</div>
+        <DepositForm session={session} wallet={wallet} onDone={load} />
         <WithdrawForm session={session} wallet={wallet} balance={balance} onDone={load} />
       </div>
 
@@ -109,6 +112,64 @@ export default function Portfolio() {
         )}
       </div>
     </section>
+  );
+}
+
+function DepositForm({
+  session,
+  wallet,
+  onDone,
+}: {
+  session: string;
+  wallet: ConnectedWallet | null;
+  onDone: () => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function deposit() {
+    if (!wallet) {
+      setError("reconnect your wallet to sign");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const lamports = solToLamports(amount);
+      // backend builds the unsigned tx → wallet signs → backend submits to its RPC
+      const { transaction } = await depositPrepare(session, lamports);
+      const signed = await signTransactionBase64(wallet, transaction);
+      await depositSubmit(session, signed);
+      setAmount("");
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "deposit failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex items-center gap-2">
+      <input
+        type="text"
+        inputMode="decimal"
+        placeholder="Amount in SOL"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+        className="w-40 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-sm outline-none focus:border-neutral-500"
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void deposit()}
+        className="rounded-md bg-neutral-200 px-4 py-1.5 text-sm font-medium text-neutral-900 hover:bg-white disabled:opacity-50"
+      >
+        Deposit
+      </button>
+      {error && <span className="text-sm text-red-400">{error}</span>}
+    </div>
   );
 }
 

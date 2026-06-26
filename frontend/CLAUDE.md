@@ -83,9 +83,10 @@ npm run format         # oxfmt (write) ; npm run format:check to verify in CI
 
 ## Status
 
-**Phase 4 done; Phase 5 in progress.** Read-only markets + SIWS login (Phase 4). Phase 5 so far:
-**place-bet** (`BetForm` on `MarketDetail`) and **withdraw** (`WithdrawForm` on `Portfolio`) via the
-prepare→sign→submit command pattern (`signBytesBase58` — commands are base58 binary, distinct from
-SIWS's `signTextBase58`); **portfolio** reads balance/positions/history from `/me/*`.
-`solToLamports` parses user input. Wallet-signing flows are build-verified (need a real browser
-wallet to exercise). Remaining: **deposit** (user-signed tx). Then **Phase 6** (admin panel).
+**Phases 4–5 complete.** Read-only markets + SIWS login; **place-bet** (`BetForm`), **withdraw** +
+**deposit** (`Portfolio` forms), and **portfolio** reads (balance/positions/history from `/me/*`).
+Three signing shapes: `signTextBase58` (SIWS), `signBytesBase58` (bet/withdraw commands — base58
+binary), `signTransactionBase64` (deposit — wallet signs the backend-built unsigned tx, backend
+submits). `solToLamports` parses input. Wallet-signing flows are build-verified (need a real
+browser wallet to exercise). Next: **Phase 6 — admin panel** (gated to admin wallets:
+create/lock/resolve via the existing `/admin/*` endpoints).

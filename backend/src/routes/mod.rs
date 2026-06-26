@@ -4,6 +4,7 @@
 mod admin;
 mod auth;
 mod bets;
+mod deposits;
 mod health;
 mod markets;
 mod me;
@@ -25,6 +26,7 @@ pub fn app(state: AppState) -> Router {
         .merge(admin::routes())
         .merge(bets::routes())
         .merge(withdrawals::routes())
+        .merge(deposits::routes())
         // Dev-friendly CORS so the Vite frontend (localhost:5173) can call the API.
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

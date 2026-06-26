@@ -259,7 +259,7 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] Market list + market detail (read-only)
 
 ### Phase 5 — Core user flows
-- [ ] Deposit flow (sign tx → backend confirms → balance updates)
+- [x] Deposit flow (sign tx → backend confirms → balance updates)
 - [x] Place bet flow (sign command → backend submits → position shows)
 - [x] Portfolio: balance, open positions, bet history
 - [x] Withdraw flow
@@ -300,6 +300,15 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 5 step 3 — deposit flow → Phase 5 complete.** Deposit is user-signed
+  (§4) but the wallet needs no cluster/RPC knowledge: backend `POST /deposits/prepare` builds the
+  **unsigned** deposit tx (user = fee payer + recent blockhash, bincode+base64), the wallet **signs**
+  it (`solana:signTransaction` feature → `signTransactionBase64`), and `POST /deposits/submit`
+  **submits** it to the operator's RPC and confirms. Added `chain::build_unsigned_deposit_tx` +
+  `submit_signed_tx` (deps `bincode`/`base64`), the `deposits` route, and a `DepositForm` on the
+  portfolio. After confirmation `/me/balance` (read from chain) reflects the credit. Build/lint/
+  format green; wallet-signing is build-verified (needs a real browser wallet). **Phase 5 complete.**
+  Next: **Phase 6 — Admin panel**.
 - **2026-06-26** — **Phase 5 step 2 — frontend bet + withdraw flows + portfolio.** Refactored
   `lib/wallet.ts` to sign raw bytes (`signMessage(Uint8Array)`) with helpers `signTextBase58` (SIWS)
   and `signBytesBase58` (commands are base58 binary, not text). `BetForm` (on `MarketDetail`, Open

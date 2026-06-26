@@ -135,3 +135,18 @@ export const withdrawSubmit = (
     ...authHeader(token),
     body: JSON.stringify(body),
   });
+
+// --- Deposit (user-signed tx): prepare unsigned tx → wallet signs → submit ---
+export const depositPrepare = (token: string, amount: string) =>
+  request<{ transaction: string }>("/deposits/prepare", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify({ amount }),
+  });
+
+export const depositSubmit = (token: string, transaction: string) =>
+  request<{ tx_sig: string }>("/deposits/submit", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify({ transaction }),
+  });

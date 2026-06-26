@@ -57,6 +57,7 @@ backend/
       admin.rs        # POST /admin/markets[/:id/lock|/resolve] (admin only)
       bets.rs         # POST /bets/prepare , POST /bets (signed command flow)
       withdrawals.rs  # POST /withdrawals/prepare , POST /withdrawals
+      deposits.rs     # POST /deposits/prepare (unsigned tx) , /deposits/submit (signed)
 ```
 
 ### Layering (root §6)
