@@ -36,8 +36,14 @@ frontend/
     App.tsx           # layout shell: nav + <Outlet> + footer
     index.css         # `@import "tailwindcss"` + base dark theme
     pages/            # MarketList, MarketDetail, Portfolio, Admin
+    lib/api.ts        # typed backend REST client (VITE_API_URL); money fields are strings
+    lib/format.ts     # display helpers (lamports→SOL via bigint, shortAddress)
     state/atoms.ts    # Jotai atoms
 ```
+
+The backend base URL is `import.meta.env.VITE_API_URL` (default `http://localhost:8080`); set it
+in `.env.local` (see `.env.example`). `GET /markets` returns money as **strings** — parse to
+`bigint` for math, `formatSol` only for display.
 
 ### Routes (root §7)
 
@@ -74,9 +80,8 @@ npm run format         # oxfmt (write) ; npm run format:check to verify in CI
 
 ## Status
 
-**Phase 0 — done for the frontend.** Routing, Tailwind, Jotai atoms, and four placeholder pages
-are wired; `build`/`lint`/`format` green; dev server serves 200.
-
-Next (root §9): **Phase 4 — Frontend foundations**: layout/theme polish, wallet connect + SIWS
-login against the backend, and read-only market list + detail from `GET /markets` / `GET
-/markets/:id`. Then Phase 5 (deposit/bet/withdraw flows) and Phase 6 (admin panel).
+**Phase 4 — Frontend foundations (in progress).** Step 1 done: typed API client + read-only
+`MarketList`/`MarketDetail` fetching from `GET /markets` / `GET /markets/:id` (loading/error/empty
+states; YES/NO implied % + pool size). Verified live against the backend. Remaining: **wallet
+connect + SIWS login** (Wallet Standard `signMessage` → `/auth/nonce` → `/auth/verify` → store JWT
+in `sessionAtom`). Then Phase 5 (deposit/bet/withdraw flows) and Phase 6 (admin panel).

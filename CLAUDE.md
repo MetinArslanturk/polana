@@ -254,9 +254,9 @@ Each folder gets its own README describing how to build/run/test it.
       (proven by `backend/examples/e2e_localnet.rs` against a deployed program)
 
 ### Phase 4 — Frontend foundations
-- [ ] Layout, routing, Tailwind theme, Jotai atoms
+- [x] Layout, routing, Tailwind theme, Jotai atoms
 - [ ] Wallet connect + SIWS login against backend
-- [ ] Market list + market detail (read-only)
+- [x] Market list + market detail (read-only)
 
 ### Phase 5 — Core user flows
 - [ ] Deposit flow (sign tx → backend confirms → balance updates)
@@ -300,6 +300,14 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 4 step 1 — read-only market UI wired to the backend.** Added a typed
+  API client (`src/lib/api.ts`, base `VITE_API_URL` → default `http://localhost:8080`; money fields
+  are strings) + display helpers (`src/lib/format.ts`, lamports→SOL via `bigint`, never floats).
+  `MarketList` and `MarketDetail` now fetch from `GET /markets` / `GET /markets/:id` with
+  loading/error/empty states; the list shows YES/NO implied % and pool size, the detail shows both
+  pools + winner. Verified live (preview screenshot): with the backend serving a seeded 2/1 SOL
+  market the UI renders "YES 66% / NO 34% · Pool 3 SOL". `build`/`lint`/`format` green. Added
+  `.claude/launch.json` (preview) + `frontend/.env.example`. Next step: wallet connect + SIWS login.
 - **2026-06-26** — **Phase 3 step 4 — localnet end-to-end → Phase 3 complete.** Split the backend
   into a **lib + thin bin** (`src/lib.rs` `run()`) so an example can reuse the chain layer. Added
   `ChainClient` helpers `deposit_ix` (user-signed), `send_user_signed`, `airdrop`,

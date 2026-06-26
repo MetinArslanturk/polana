@@ -8,16 +8,20 @@ Stack: React 19 · Vite · React Router v7 · TailwindCSS v4 (`@tailwindcss/vite
 TypeScript · **oxlint** + **oxfmt**.
 
 ## Status
-Phase 0 — initialized. Routing, Tailwind, Jotai atoms, and four placeholder pages
-(`/`, `/markets/:id`, `/portfolio`, `/admin`) are wired. `build`, `lint`, and `format` are green.
-Wallet connect/SIWS and real data land in Phases 4–6.
+
+Phase 4 (in progress). Read-only market list + detail fetch from the backend (`GET /markets`,
+`GET /markets/:id`) via a typed API client. `build`, `lint`, `format` green. Next: wallet connect
++ SIWS login. Then bet/deposit/withdraw flows (Phase 5) and admin (Phase 6).
 
 ## Prerequisites (local dev)
-- **Node 20+** and npm. No other services needed for Phase 0.
-- From Phase 4, the app reads our **backend** REST API (default `http://localhost:8080`) and uses
-  a Solana wallet (Wallet Standard) on localnet/devnet — **never mainnet**.
+
+- **Node 20+** and npm.
+- The **backend** REST API running (default `http://localhost:8080`; override with `VITE_API_URL`
+  in `.env.local`). Wallet signing uses the Solana Wallet Standard on localnet/devnet — **never
+  mainnet**.
 
 ## Run
+
 ```bash
 npm install
 npm run dev            # http://localhost:5173
@@ -27,6 +31,7 @@ npm run format         # oxfmt (write); `npm run format:check` to verify
 ```
 
 ## Layout
+
 ```
 src/
   main.tsx        # mounts <RouterProvider>
