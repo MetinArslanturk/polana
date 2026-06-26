@@ -44,6 +44,7 @@ backend/
     repo.rs           # repositories: ALL SQL lives here (compile-time-checked)
     auth.rs           # SIWS verify, JWT issue/verify, AuthUser extractor (+ unit tests)
     chain.rs          # ChainClient: operator keypair + RpcClient; ix builders; simulate→send→confirm
+    sync.rs           # background task: mirror on-chain market state → Postgres cache
     routes/
       mod.rs          # assembles Router + CORS/trace middleware + state
       health.rs       # GET / , GET /health (reports chain on/off)
@@ -125,6 +126,7 @@ them base58. The wallet signs those bytes; `submit` rebuilds the message server-
 the client's), verifies the ed25519 sig (`auth::verify_signature`), then submits
 `[ed25519_verify_ix, place_bet|withdraw]` so the program's Instructions-sysvar check passes.
 
-Remaining Phase 3: **deposit** (user-signed — Phase 5 frontend / e2e), the **localnet end-to-end**
-run (deploy via Surfpool, drive the full flow), and the **background sync task** (confirm txs →
-mirror chain state into the cache tables).
+Step 3 done: **background sync task** (`sync.rs`) — spawned at startup when chain is configured,
+refreshes each market's cache columns from chain every 5s (`GET /markets` then reflects live
+pools/status). Remaining Phase 3: **deposit** (user-signed — Phase 5 frontend / e2e) and the
+**localnet end-to-end** run (deploy via Surfpool, drive the full flow).

@@ -247,7 +247,7 @@ Each folder gets its own README describing how to build/run/test it.
 
 ### Phase 3 — Backend ↔ chain
 - [x] Chain module: operator keypair, build/simulate/send Anchor ix, confirm
-- [ ] Background sync task: confirm txs → write cache to Postgres
+- [x] Background sync task: confirm txs → write cache to Postgres
 - [x] Command verification: off-chain pre-check **and** attach the ed25519 sig-verify instruction
       to the tx so the program's on-chain check passes (track/serve the per-user `nonce`)
 - [ ] Wire `deposit`, `place_bet`, `withdraw`, admin `create/lock/resolve` end-to-end on localnet
@@ -300,6 +300,14 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 3 step 3 — background sync task.** `sync.rs`: a Tokio task (spawned at
+  startup when chain is configured, 5s interval) that mirrors confirmed on-chain market state into
+  the Postgres cache — for each known `market_id` it fetches the on-chain `Market` and overwrites
+  the derived-cache columns (`status`, `yes_pool`, `no_pool`, `winning_side`, `resolve_ts`) while
+  leaving app-data columns (title/description/…) untouched. Added `chain::get_market` +
+  `repo::list_market_ids`/`update_market_cache`; regenerated `.sqlx`. So `GET /markets` reflects
+  pools/status after bets and resolution without manual writes. Build offline, clippy clean, tests
+  green. Remaining Phase 3: deposit (user-signed) + the localnet end-to-end run.
 - **2026-06-26** — **Phase 3 step 2 — operator write path + command endpoints.** Chain module
   now builds every instruction by reusing the `polana` crate types (`instruction::*`/`accounts::*`
   + `command::build_command_message`), and `submit()` **simulates then send-and-confirms**

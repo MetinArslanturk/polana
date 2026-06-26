@@ -170,6 +170,11 @@ impl ChainClient {
         Ok(balance.map(|b| b.nonce).unwrap_or(0))
     }
 
+    /// Fetch a market's on-chain state (for the sync task).
+    pub async fn get_market(&self, market_id: u64) -> anyhow::Result<Option<polana::state::Market>> {
+        self.fetch_account(&market_pda(&self.program_id, market_id)).await
+    }
+
     /// Rebuild the canonical command message the user must sign for a bet.
     pub fn bet_command_message(
         &self,

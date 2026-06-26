@@ -12,6 +12,7 @@ mod models;
 mod repo;
 mod routes;
 mod state;
+mod sync;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -53,6 +54,15 @@ async fn main() -> anyhow::Result<()> {
         admin_pubkeys: Arc::new(config.admin_pubkeys.iter().cloned().collect::<HashSet<_>>()),
         chain,
     };
+
+    // Background task: mirror confirmed on-chain market state into the cache.
+    if let Some(chain) = &state.chain {
+        tokio::spawn(sync::run(
+            chain.clone(),
+            state.db.clone(),
+            std::time::Duration::from_secs(5),
+        ));
+    }
 
     let app = routes::app(state);
 

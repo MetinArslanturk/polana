@@ -71,6 +71,41 @@ pub async fn upsert_login_nonce(
     Ok(())
 }
 
+/// All known market ids (for the sync task to refresh from chain).
+pub async fn list_market_ids(db: &PgPool) -> AppResult<Vec<i64>> {
+    let rows = sqlx::query!("SELECT market_id FROM markets").fetch_all(db).await?;
+    Ok(rows.into_iter().map(|r| r.market_id).collect())
+}
+
+/// Overwrite the derived-cache columns of a market from confirmed chain state.
+/// Leaves app-data columns (title/description/category/image_url) untouched.
+pub async fn update_market_cache(
+    db: &PgPool,
+    market_id: i64,
+    status: &str,
+    yes_pool: i64,
+    no_pool: i64,
+    winning_side: Option<&str>,
+    resolve_ts: Option<i64>,
+) -> AppResult<()> {
+    sqlx::query!(
+        r#"
+        UPDATE markets
+        SET status = $2, yes_pool = $3, no_pool = $4, winning_side = $5, resolve_ts = $6
+        WHERE market_id = $1
+        "#,
+        market_id,
+        status,
+        yes_pool,
+        no_pool,
+        winning_side,
+        resolve_ts
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Insert a market's app data + initial cache row (admin create).
 #[allow(clippy::too_many_arguments)]
 pub async fn insert_market(
