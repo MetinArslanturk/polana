@@ -6,6 +6,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 use crate::chain::ChainClient;
+use crate::error::AppError;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -22,5 +23,12 @@ pub struct AppState {
 impl AppState {
     pub fn is_admin(&self, wallet: &str) -> bool {
         self.admin_pubkeys.contains(wallet)
+    }
+
+    /// The chain operator, or a 503 if the API is running read-only.
+    pub fn require_chain(&self) -> Result<&ChainClient, AppError> {
+        self.chain
+            .as_deref()
+            .ok_or_else(|| AppError::ServiceUnavailable("chain operator not configured".into()))
     }
 }

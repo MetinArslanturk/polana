@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE markets SET status = 'Resolved', winning_side = $2, resolve_ts = $3 WHERE market_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "935c741e2937f907f7e11746dc8918d53bac49e6a65425fb346fa4e96377896a"
+}

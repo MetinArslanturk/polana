@@ -1,10 +1,13 @@
 //! HTTP routing layer. Maps paths to handlers and applies shared middleware.
 //! Business logic lives in repos/services; keep handlers thin (CLAUDE.md §6).
 
+mod admin;
 mod auth;
+mod bets;
 mod health;
 mod markets;
 mod me;
+mod withdrawals;
 
 use axum::Router;
 use tower_http::cors::CorsLayer;
@@ -19,6 +22,9 @@ pub fn app(state: AppState) -> Router {
         .merge(auth::routes())
         .merge(markets::routes())
         .merge(me::routes())
+        .merge(admin::routes())
+        .merge(bets::routes())
+        .merge(withdrawals::routes())
         // Dev-friendly CORS so the Vite frontend (localhost:5173) can call the API.
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())

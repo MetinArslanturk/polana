@@ -71,6 +71,95 @@ pub async fn upsert_login_nonce(
     Ok(())
 }
 
+/// Insert a market's app data + initial cache row (admin create).
+#[allow(clippy::too_many_arguments)]
+pub async fn insert_market(
+    db: &PgPool,
+    market_id: i64,
+    creator: &str,
+    title: &str,
+    description: Option<&str>,
+    category: Option<&str>,
+    image_url: Option<&str>,
+    lock_ts: i64,
+) -> AppResult<()> {
+    sqlx::query!(
+        r#"
+        INSERT INTO markets (market_id, creator, title, description, category, image_url, status, lock_ts)
+        VALUES ($1, $2, $3, $4, $5, $6, 'Open', $7)
+        "#,
+        market_id,
+        creator,
+        title,
+        description,
+        category,
+        image_url,
+        lock_ts
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_market_status(db: &PgPool, market_id: i64, status: &str) -> AppResult<()> {
+    sqlx::query!(
+        "UPDATE markets SET status = $2 WHERE market_id = $1",
+        market_id,
+        status
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn set_market_resolved(
+    db: &PgPool,
+    market_id: i64,
+    winning_side: &str,
+    resolve_ts: i64,
+) -> AppResult<()> {
+    sqlx::query!(
+        "UPDATE markets SET status = 'Resolved', winning_side = $2, resolve_ts = $3 WHERE market_id = $1",
+        market_id,
+        winning_side,
+        resolve_ts
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Record a submitted bet (status starts 'confirmed' since `submit` waits for
+/// confirmation; the sync task will reconcile pools from chain).
+#[allow(clippy::too_many_arguments)]
+pub async fn insert_bet(
+    db: &PgPool,
+    wallet: &str,
+    market_id: i64,
+    side: &str,
+    amount: i64,
+    nonce: i64,
+    command_sig: &str,
+    tx_sig: &str,
+) -> AppResult<()> {
+    sqlx::query!(
+        r#"
+        INSERT INTO bets (wallet, market_id, side, amount, nonce, command_sig, tx_sig, status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')
+        "#,
+        wallet,
+        market_id,
+        side,
+        amount,
+        nonce,
+        command_sig,
+        tx_sig
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Atomically consume the pending nonce for a wallet (single-use challenge).
 pub async fn take_login_nonce(
     db: &PgPool,

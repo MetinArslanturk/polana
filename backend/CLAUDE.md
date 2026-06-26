@@ -43,13 +43,16 @@ backend/
     models.rs         # DB row structs + API DTOs (money serialized as strings)
     repo.rs           # repositories: ALL SQL lives here (compile-time-checked)
     auth.rs           # SIWS verify, JWT issue/verify, AuthUser extractor (+ unit tests)
-    chain.rs          # ChainClient: operator keypair + RpcClient (Phase 3; build/send next step)
+    chain.rs          # ChainClient: operator keypair + RpcClient; ix builders; simulate→send→confirm
     routes/
       mod.rs          # assembles Router + CORS/trace middleware + state
-      health.rs       # GET / , GET /health
+      health.rs       # GET / , GET /health (reports chain on/off)
       auth.rs         # POST /auth/nonce , POST /auth/verify
       markets.rs      # GET /markets , GET /markets/:id
-      me.rs           # GET /me (auth-gated)
+      me.rs           # GET /me , POST /me/claim/:market_id (auth)
+      admin.rs        # POST /admin/markets[/:id/lock|/resolve] (admin only)
+      bets.rs         # POST /bets/prepare , POST /bets (signed command flow)
+      withdrawals.rs  # POST /withdrawals/prepare , POST /withdrawals
 ```
 
 ### Layering (root §6)
@@ -109,8 +112,19 @@ compile-time-checked sqlx repo + committed `.sqlx/` offline cache, SIWS→JWT au
 (SIWS/JWT) green; full flow verified end-to-end against Postgres 16. Build is warning-free and
 works offline.
 
-**Phase 3 — Backend ↔ chain (in progress).** Step 1 done: `chain.rs` `ChainClient` (operator
-keypair + nonblocking `RpcClient` + startup `health_check`), wired into `AppState.chain`
-(optional). Remaining: instruction builders + simulate/send/confirm; command verification (attach
-the ed25519 sig-verify ix + serve the per-user nonce); write endpoints; background sync task that
-writes confirmed chain state into these tables.
+**Phase 3 — Backend ↔ chain (in progress).** Steps 1–2 done: `ChainClient` (operator keypair +
+`RpcClient`), instruction builders reusing the `polana` crate, `submit()` (simulate→send→confirm),
+`get_user_nonce`, `ensure_initialized` (auto-creates `Config` on startup), and the write endpoints
+— admin create/lock/resolve, the `bets`/`withdrawals` prepare→submit command flow (off-chain
+pre-check + on-chain ed25519 sig-verify ix + served nonce), and `me/claim`. The API runs read-only
+if `RPC_URL`/`PROGRAM_ID`/`OPERATOR_KEYPAIR` aren't set.
+
+**Command flow detail:** `prepare` reads the user's on-chain nonce, builds the canonical command
+bytes (`chain::*_command_message`, identical to the program's `build_command_message`), and returns
+them base58. The wallet signs those bytes; `submit` rebuilds the message server-side (never trusts
+the client's), verifies the ed25519 sig (`auth::verify_signature`), then submits
+`[ed25519_verify_ix, place_bet|withdraw]` so the program's Instructions-sysvar check passes.
+
+Remaining Phase 3: **deposit** (user-signed — Phase 5 frontend / e2e), the **localnet end-to-end**
+run (deploy via Surfpool, drive the full flow), and the **background sync task** (confirm txs →
+mirror chain state into the cache tables).

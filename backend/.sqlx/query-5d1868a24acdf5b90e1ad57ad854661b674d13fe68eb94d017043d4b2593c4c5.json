@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO bets (wallet, market_id, side, amount, nonce, command_sig, tx_sig, status)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Text",
+        "Int8",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5d1868a24acdf5b90e1ad57ad854661b674d13fe68eb94d017043d4b2593c4c5"
+}

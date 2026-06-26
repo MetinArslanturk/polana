@@ -18,6 +18,10 @@ pub enum AppError {
     BadRequest(String),
     #[error("{0}")]
     Unauthorized(String),
+    #[error("{0}")]
+    Forbidden(String),
+    #[error("{0}")]
+    ServiceUnavailable(String),
     /// Database failures are logged server-side and returned opaquely.
     #[error(transparent)]
     Db(#[from] sqlx::Error),
@@ -32,6 +36,8 @@ impl IntoResponse for AppError {
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, m),
             AppError::BadRequest(m) => (StatusCode::BAD_REQUEST, m),
             AppError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m),
+            AppError::Forbidden(m) => (StatusCode::FORBIDDEN, m),
+            AppError::ServiceUnavailable(m) => (StatusCode::SERVICE_UNAVAILABLE, m),
             AppError::Db(err) => {
                 tracing::error!(error = %err, "database error");
                 (

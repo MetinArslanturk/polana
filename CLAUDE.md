@@ -246,11 +246,12 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] Health + read endpoints (`GET /markets`, `GET /markets/:id`) from DB
 
 ### Phase 3 — Backend ↔ chain
-- [ ] Chain module: operator keypair, build/simulate/send Anchor ix, confirm
+- [x] Chain module: operator keypair, build/simulate/send Anchor ix, confirm
 - [ ] Background sync task: confirm txs → write cache to Postgres
-- [ ] Command verification: off-chain pre-check **and** attach the ed25519 sig-verify instruction
+- [x] Command verification: off-chain pre-check **and** attach the ed25519 sig-verify instruction
       to the tx so the program's on-chain check passes (track/serve the per-user `nonce`)
 - [ ] Wire `deposit`, `place_bet`, `withdraw`, admin `create/lock/resolve` end-to-end on localnet
+      (write endpoints built; deposit + localnet e2e pending)
 
 ### Phase 4 — Frontend foundations
 - [ ] Layout, routing, Tailwind theme, Jotai atoms
@@ -299,6 +300,19 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 3 step 2 — operator write path + command endpoints.** Chain module
+  now builds every instruction by reusing the `polana` crate types (`instruction::*`/`accounts::*`
+  + `command::build_command_message`), and `submit()` **simulates then send-and-confirms**
+  operator-signed txs (aborts on sim failure). Account reader `get_user_nonce` + `ensure_initialized`
+  (auto-creates `Config` on first startup, operator = on-chain admin). New write endpoints:
+  admin `POST /admin/markets` + `/admin/markets/:id/lock` + `/admin/markets/:id/resolve`
+  (gated by `ADMIN_PUBKEYS`); the hardened command flow `POST /bets/prepare`→`/bets` and
+  `POST /withdrawals/prepare`→`/withdrawals` (prepare serves the on-chain nonce + canonical message;
+  submit re-verifies the ed25519 sig **off-chain**, then attaches the sig-verify ix so the program's
+  **on-chain** check passes); and `POST /me/claim/:market_id`. Money crosses the wire as strings.
+  `AppError` gained `Forbidden`/`ServiceUnavailable`; chain runs read-only if unconfigured. 4 unit
+  tests (auth + ed25519 ix layout + PDA determinism); build offline, clippy clean. Deposit (user-
+  signed) + the localnet end-to-end run + the sync task are the remaining Phase 3 steps.
 - **2026-06-26** — **Phase 3 step 1 — chain module scaffolding.** Added the Solana operator layer
   to the backend: deps `anchor-client` 1.1 (`async`) + `anchor-lang` 1.0 + a **path dependency on
   the `polana` program crate** (so the backend reuses the exact instruction/account/command types

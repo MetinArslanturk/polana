@@ -31,8 +31,13 @@ async fn main() -> anyhow::Result<()> {
     let chain = match config.chain() {
         Some(chain_cfg) => {
             let client = chain::ChainClient::new(&chain_cfg)?;
-            if let Err(e) = client.health_check().await {
-                tracing::warn!(error = %e, "chain RPC not reachable at startup; operator endpoints will fail until it is");
+            match client.health_check().await {
+                Ok(()) => {
+                    if let Err(e) = client.ensure_initialized().await {
+                        tracing::warn!(error = %e, "program initialize skipped (deploy it, then restart)");
+                    }
+                }
+                Err(e) => tracing::warn!(error = %e, "chain RPC not reachable at startup; operator endpoints will fail until it is"),
             }
             Some(Arc::new(client))
         }
