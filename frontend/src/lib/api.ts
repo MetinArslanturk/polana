@@ -150,3 +150,41 @@ export const depositSubmit = (token: string, transaction: string) =>
     ...authHeader(token),
     body: JSON.stringify({ transaction }),
   });
+
+// --- Admin (gated to admin wallets) ---
+export const adminCreateMarket = (
+  token: string,
+  body: {
+    market_id: number;
+    lock_ts: number;
+    title: string;
+    description?: string;
+    category?: string;
+    image_url?: string;
+  },
+) =>
+  request<{ tx_sig: string }>("/admin/markets", {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify(body),
+  });
+
+export const adminLockMarket = (token: string, marketId: number) =>
+  request<{ tx_sig: string }>(`/admin/markets/${marketId}/lock`, {
+    method: "POST",
+    ...authHeader(token),
+  });
+
+export const adminResolveMarket = (token: string, marketId: number, winning_side: Side) =>
+  request<{ tx_sig: string }>(`/admin/markets/${marketId}/resolve`, {
+    method: "POST",
+    ...authHeader(token),
+    body: JSON.stringify({ winning_side }),
+  });
+
+// User settles their own winning position (Phase 6 — payout after resolve).
+export const claimMarket = (token: string, marketId: number) =>
+  request<{ tx_sig: string }>(`/me/claim/${marketId}`, {
+    method: "POST",
+    ...authHeader(token),
+  });

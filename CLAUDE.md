@@ -265,8 +265,8 @@ Each folder gets its own README describing how to build/run/test it.
 - [x] Withdraw flow
 
 ### Phase 6 — Admin panel
-- [ ] Admin-gated route
-- [ ] Create market form
+- [x] Admin-gated route
+- [x] Create market form
 - [ ] Lock + resolve controls; payout visible to users after resolve
 
 ### Phase 7 — Settlement & polish
@@ -300,6 +300,13 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Phase 6 step 1 — admin-gated route + create-market form.** `Admin` page
+  fetches `GET /me` with the session JWT and gates on `is_admin` (shows connect/not-admin/checking
+  states). `CreateMarketForm` collects market id, title, description, and a `datetime-local` lock
+  time (→ unix seconds, validated future) and calls `POST /admin/markets`. Added admin API helpers
+  (`adminCreateMarket`/`adminLockMarket`/`adminResolveMarket`/`claimMarket`). Verified live
+  (preview): the admin gate renders. `build`/`lint`/`format` green. Next step: lock/resolve controls
+  + user claim after resolve.
 - **2026-06-26** — **Phase 5 step 3 — deposit flow → Phase 5 complete.** Deposit is user-signed
   (§4) but the wallet needs no cluster/RPC knowledge: backend `POST /deposits/prepare` builds the
   **unsigned** deposit tx (user = fee payer + recent blockhash, bincode+base64), the wallet **signs**
