@@ -14,7 +14,9 @@ dist-ssr/
 .env.*
 !.env.example
 *.keypair.json
-operator-keypair.json
+*-keypair.json
+operator.json
+operator*.json
 
 # --- Solana / Anchor ---
 .anchor/

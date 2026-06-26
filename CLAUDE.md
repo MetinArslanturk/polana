@@ -302,6 +302,16 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-26** — **Fix: signed commands are now human-readable UTF-8 text (wallet compat).**
+  Wallets refuse `signMessage` on raw binary / transaction-looking payloads ("You cannot sign
+  solana transactions using sign message"), which broke the bet/withdraw flows (SIWS worked
+  because it's text). Reworked `polana::command::build_command_message` from a packed binary blob
+  to a readable multi-line string (`POLANA_CMD_V1\naction: …\nuser: <base58>\nmarket: …\nside: …`),
+  and `COMMAND_DOMAIN` to `&str`. Both signer and verifier call the same fn so the on-chain ed25519
+  check is unchanged — and the user can now read what they authorize. 10 LiteSVM tests still green;
+  program rebuilt + redeployed to localnet; backend rebuilt (path dep). **Backend must be restarted
+  to pick up the new format; the program must be redeployed.** No frontend change (it signs whatever
+  bytes the backend returns). Next: **Phase 8 — hardening (stretch)**.
 - **2026-06-26** — **Phase 7 step 2 — UI state polish → Phase 7 complete.** Extracted shared
   `components/ui.tsx` (`Loading`/`Empty`/`ErrorBox`) and standardized the read pages
   (`MarketList`/`MarketDetail`/`Portfolio`) on them for consistent loading/empty/error rendering.

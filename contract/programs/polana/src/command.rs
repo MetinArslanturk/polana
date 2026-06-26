@@ -16,22 +16,41 @@ use crate::constants::{COMMAND_DOMAIN, ED25519_PROGRAM_ID};
 use crate::error::PolanaError;
 use crate::state::Side;
 
-/// Command kinds. The byte value is part of the signed message.
+/// Command kinds.
 #[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
 pub enum CommandAction {
-    Bet = 1,
-    Withdraw = 2,
+    Bet,
+    Withdraw,
 }
 
-/// Length of the canonical command message (fixed layout, below).
-const MSG_LEN: usize = 13 + 1 + 32 + 8 + 1 + 8 + 8 + 8; // = 79 (domain is 13 bytes)
+impl CommandAction {
+    fn as_str(self) -> &'static str {
+        match self {
+            CommandAction::Bet => "bet",
+            CommandAction::Withdraw => "withdraw",
+        }
+    }
+}
 
-/// Build the canonical bytes a user signs for a command.
+/// Build the canonical message a user signs for a command.
 ///
-/// Fixed layout (no length-prefixing, so signer and verifier cannot disagree):
-/// `[ domain(13) | action(1) | user(32) | market_id(8 LE) | side(1) | amount(8 LE) | nonce(8 LE) | expiry(8 LE) ]`.
-/// `side` is 0=YES, 1=NO, 255=N/A (withdraw). `market_id` is 0 for withdraw.
+/// It is a **human-readable UTF-8 string** (not a packed binary blob) so wallets
+/// will sign it via `signMessage` and the user can read what they authorize. The
+/// signer and verifier both call this exact function, so the bytes can't diverge.
+/// Every field that scopes the command is included, so a signature for one command
+/// can never be replayed as another. `market`/`side` are `-` when not applicable
+/// (withdraw). Example:
+///
+/// ```text
+/// POLANA_CMD_V1
+/// action: bet
+/// user: 6fcuhMvkxYbLbge6NiToVHqfj2m59EZV54Zngw8CBbwp
+/// market: 1
+/// side: yes
+/// amount: 1000000000
+/// nonce: 0
+/// expiry: 1900000000
+/// ```
 pub fn build_command_message(
     action: CommandAction,
     user: &Pubkey,
@@ -41,21 +60,27 @@ pub fn build_command_message(
     nonce: u64,
     expiry: i64,
 ) -> Vec<u8> {
-    let mut m = Vec::with_capacity(MSG_LEN);
-    m.extend_from_slice(COMMAND_DOMAIN);
-    m.push(action as u8);
-    m.extend_from_slice(user.as_ref());
-    m.extend_from_slice(&market_id.to_le_bytes());
-    let side_byte = match side {
-        Some(Side::Yes) => 0u8,
-        Some(Side::No) => 1u8,
-        None => 255u8,
+    let side_str = match side {
+        Some(Side::Yes) => "yes",
+        Some(Side::No) => "no",
+        None => "-",
     };
-    m.push(side_byte);
-    m.extend_from_slice(&amount.to_le_bytes());
-    m.extend_from_slice(&nonce.to_le_bytes());
-    m.extend_from_slice(&expiry.to_le_bytes());
-    m
+    let market_str = match side {
+        // withdraw carries no market/side
+        None => "-".to_string(),
+        Some(_) => market_id.to_string(),
+    };
+    format!(
+        "{COMMAND_DOMAIN}\naction: {}\nuser: {}\nmarket: {}\nside: {}\namount: {}\nnonce: {}\nexpiry: {}",
+        action.as_str(),
+        user,
+        market_str,
+        side_str,
+        amount,
+        nonce,
+        expiry,
+    )
+    .into_bytes()
 }
 
 /// Confirm the instruction immediately preceding the current one is an ed25519

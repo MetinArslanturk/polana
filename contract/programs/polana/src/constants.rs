@@ -16,7 +16,9 @@ pub const BPS_DENOMINATOR: u128 = 10_000;
 
 /// Domain tag prefixed to every signed command message so a signature for one
 /// purpose can never be replayed as another (CLAUDE.md §4 hardened model).
-pub const COMMAND_DOMAIN: &[u8] = b"POLANA_CMD_V1";
+/// The command message is a human-readable UTF-8 string (so wallets will sign it
+/// via `signMessage` and the user can read what they authorize); this is the first line.
+pub const COMMAND_DOMAIN: &str = "POLANA_CMD_V1";
 
 /// The ed25519 signature-verification native program.
 pub const ED25519_PROGRAM_ID: Pubkey = pubkey!("Ed25519SigVerify111111111111111111111111111");

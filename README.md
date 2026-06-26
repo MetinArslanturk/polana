@@ -64,6 +64,7 @@ solana program deploy --url http://127.0.0.1:8899 \
   --program-id target/deploy/polana-keypair.json target/deploy/polana.so
 
 # an operator keypair for the backend, funded on localnet
+# (created here in contract/; the backend points at it by path — no copy needed)
 solana-keygen new -o operator.json
 solana airdrop 100 "$(solana-keygen pubkey operator.json)" --url http://127.0.0.1:8899
 ```
@@ -110,12 +111,15 @@ enable the operator (deposit/bet/withdraw/admin/claim); leave them unset to run 
 On first startup with chain enabled, the backend auto-initializes the program `Config` (operator =
 on-chain admin). To use the **admin panel**, also add your login wallet to `ADMIN_PUBKEYS`.
 
-Example chain block for `.env` (localnet):
+`OPERATOR_KEYPAIR` is a **path resolved relative to the `backend/` directory** (where you run
+`cargo run`) — so just point it at the keypair you made in step 2; **no copy needed**.
+
+Example chain block for `backend/.env` (localnet, keypair created in `contract/`):
 
 ```env
 RPC_URL=http://127.0.0.1:8899
 PROGRAM_ID=6fcuhMvkxYbLbge6NiToVHqfj2m59EZV54Zngw8CBbwp
-OPERATOR_KEYPAIR=./operator.json
+OPERATOR_KEYPAIR=../contract/operator.json
 ADMIN_PUBKEYS=<your-wallet-pubkey-base58>
 ```
 

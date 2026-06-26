@@ -75,9 +75,11 @@ Key implementation notes for future work:
 - **Vault** is a *system-owned* PDA (`["vault"]`) holding lamports only — never a data account.
   Deposits CPI-transfer in (user signs); withdrawals sign out with `invoke_signed(["vault", bump])`.
   Draining it to exactly 0 garbage-collects the account (fine; it refills on the next deposit).
-- **Command message** is a fixed-layout byte string (`build_command_message`) — the backend must
-  reproduce it byte-for-byte and attach the ed25519 sig-verify ix **immediately before** the
-  program ix (the program reads `get_instruction_relative(-1)`).
+- **Command message** is a **human-readable UTF-8 string** (`build_command_message`, e.g.
+  `POLANA_CMD_V1\naction: bet\nuser: <base58>\nmarket: 1\nside: yes\namount: …\nnonce: …\nexpiry: …`).
+  Text (not a binary blob) so browser wallets will `signMessage` it. The backend reproduces it via
+  the same fn and attaches the ed25519 sig-verify ix **immediately before** the program ix (the
+  program reads `get_instruction_relative(-1)`). Changing the format requires a redeploy.
 - `nonce` is per-`UserBalance`, consumed by `place_bet`/`withdraw`; the backend must serve the
   current nonce and increment its mirror after confirmation.
 - `claim` is operator-signed (only ever credits the position owner). It **closes the `Position`**
