@@ -14,6 +14,18 @@ use crate::error::{AppError, AppResult};
 use crate::repo;
 use crate::state::AppState;
 
+/// Pull a short, user-readable reason from a simulation failure string.
+fn extract_sim_reason(msg: &str) -> String {
+    for line in msg.lines() {
+        if line.contains("Error Message:") {
+            if let Some(pos) = line.find("Error Message:") {
+                return line[pos + "Error Message:".len()..].trim().to_string();
+            }
+        }
+    }
+    "check your balance and market status".to_string()
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/bets/prepare", post(prepare))
@@ -100,19 +112,36 @@ async fn submit(
     let signature = auth::decode_signature(&req.signature)?;
 
     let ixs = chain.place_bet_ixs(&user, market_id, side, amount, req.nonce, req.expiry, &signature);
-    let tx_sig = chain.submit(&ixs).await.map_err(AppError::Internal)?;
+    let tx_sig = chain.submit(&ixs).await.map_err(|e| {
+        let msg = e.to_string();
+        if msg.contains("simulation failed") {
+            if msg.contains("InsufficientBalance") {
+                AppError::BadRequest("insufficient Polana balance — deposit more SOL first".into())
+            } else {
+                AppError::BadRequest(format!("transaction rejected by the program: {}", extract_sim_reason(&msg)))
+            }
+        } else {
+            AppError::Internal(e)
+        }
+    })?;
+
+    let amount_i64 = i64::try_from(amount).map_err(|_| AppError::BadRequest("amount too large".into()))?;
+    let side_str = side_to_str(side);
 
     repo::insert_bet(
         &state.db,
         &wallet,
         req.market_id,
-        side_to_str(side),
-        i64::try_from(amount).map_err(|_| AppError::BadRequest("amount too large".into()))?,
+        side_str,
+        amount_i64,
         i64::try_from(req.nonce).unwrap_or(i64::MAX),
         &req.signature,
         &tx_sig,
     )
     .await?;
+
+    // Immediately reflect the confirmed bet in the cache so a re-fetch shows updated pools.
+    let _ = repo::increment_market_pool(&state.db, req.market_id, side_str, amount_i64).await;
 
     Ok(Json(SubmitResponse { tx_sig }))
 }

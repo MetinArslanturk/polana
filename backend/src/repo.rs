@@ -181,6 +181,39 @@ pub async fn set_market_resolved(
     Ok(())
 }
 
+/// Return the next available market id (max existing + 1, or 1 if no markets).
+pub async fn next_market_id(db: &PgPool) -> AppResult<i64> {
+    use sqlx::Row;
+    let row = sqlx::query("SELECT COALESCE(MAX(market_id), 0) + 1 FROM markets")
+        .fetch_one(db)
+        .await?;
+    Ok(row.get::<i64, _>(0))
+}
+
+/// Immediately increment the YES or NO pool for a market in the cache after a
+/// confirmed bet (the sync task will reconcile again from chain within 5 s).
+pub async fn increment_market_pool(
+    db: &PgPool,
+    market_id: i64,
+    side: &str,
+    amount: i64,
+) -> AppResult<()> {
+    if side == "YES" {
+        sqlx::query("UPDATE markets SET yes_pool = yes_pool + $1 WHERE market_id = $2")
+            .bind(amount)
+            .bind(market_id)
+            .execute(db)
+            .await?;
+    } else {
+        sqlx::query("UPDATE markets SET no_pool = no_pool + $1 WHERE market_id = $2")
+            .bind(amount)
+            .bind(market_id)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}
+
 /// Record a submitted bet (status starts 'confirmed' since `submit` waits for
 /// confirmation; the sync task will reconcile pools from chain).
 #[allow(clippy::too_many_arguments)]

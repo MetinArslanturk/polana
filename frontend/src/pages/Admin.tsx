@@ -51,16 +51,23 @@ export default function Admin() {
       {isAdmin === null ? (
         <p className="text-neutral-500">Checking admin access…</p>
       ) : (
-        <>
-          <CreateMarketForm session={session} />
-          <ManageMarkets session={session} />
-        </>
+        <ManageMarketsWithCreate session={session} />
       )}
     </section>
   );
 }
 
-function ManageMarkets({ session }: { session: string }) {
+function ManageMarketsWithCreate({ session }: { session: string }) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  return (
+    <>
+      <CreateMarketForm session={session} onCreated={() => setRefreshKey((k) => k + 1)} />
+      <ManageMarkets session={session} refreshKey={refreshKey} />
+    </>
+  );
+}
+
+function ManageMarkets({ session, refreshKey }: { session: string; refreshKey: number }) {
   const [markets, setMarkets] = useState<Market[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -70,7 +77,7 @@ function ManageMarkets({ session }: { session: string }) {
       .then(setMarkets)
       .catch((e: Error) => setError(e.message));
   }, []);
-  useEffect(load, [load]);
+  useEffect(load, [load, refreshKey]);
 
   async function act(id: number, fn: () => Promise<unknown>) {
     setBusyId(id);
@@ -155,8 +162,7 @@ function ManageMarkets({ session }: { session: string }) {
   );
 }
 
-function CreateMarketForm({ session }: { session: string }) {
-  const [marketId, setMarketId] = useState("");
+function CreateMarketForm({ session, onCreated }: { session: string; onCreated: () => void }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [lockAt, setLockAt] = useState("");
@@ -169,9 +175,6 @@ function CreateMarketForm({ session }: { session: string }) {
     setError(null);
     setOk(null);
     try {
-      const id = Number(marketId);
-      if (!Number.isInteger(id) || id < 0)
-        throw new Error("market id must be a non-negative integer");
       const lockMs = new Date(lockAt).getTime();
       if (Number.isNaN(lockMs)) throw new Error("pick a lock date/time");
       const lock_ts = Math.floor(lockMs / 1000);
@@ -179,17 +182,16 @@ function CreateMarketForm({ session }: { session: string }) {
         throw new Error("lock time must be in the future");
       if (!title.trim()) throw new Error("title is required");
 
-      const { tx_sig } = await adminCreateMarket(session, {
-        market_id: id,
+      const { tx_sig, market_id } = await adminCreateMarket(session, {
         lock_ts,
         title: title.trim(),
         description: description.trim() || undefined,
       });
-      setOk(`Created ✓ (${tx_sig.slice(0, 12)}…)`);
-      setMarketId("");
+      setOk(`Created market #${market_id} ✓ (${tx_sig.slice(0, 12)}…)`);
       setTitle("");
       setDescription("");
       setLockAt("");
+      onCreated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "create failed");
     } finally {
@@ -204,13 +206,6 @@ function CreateMarketForm({ session }: { session: string }) {
     <div className="max-w-lg rounded-lg border border-neutral-800 p-4">
       <h2 className="mb-3 font-medium">Create market</h2>
       <div className="grid gap-3">
-        <input
-          className={field}
-          placeholder="Market id (integer)"
-          value={marketId}
-          onChange={(e) => setMarketId(e.target.value)}
-          inputMode="numeric"
-        />
         <input
           className={field}
           placeholder="Title"

@@ -14,6 +14,12 @@ use crate::error::{AppError, AppResult};
 use crate::repo;
 use crate::state::AppState;
 
+#[derive(Serialize)]
+struct CreateMarketResponse {
+    tx_sig: String,
+    market_id: i64,
+}
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/admin/markets", post(create_market))
@@ -40,7 +46,8 @@ struct TxResponse {
 
 #[derive(Deserialize)]
 struct CreateMarketRequest {
-    market_id: i64,
+    /// If omitted, the backend assigns the next available id (max + 1).
+    market_id: Option<i64>,
     lock_ts: i64,
     title: String,
     description: Option<String>,
@@ -52,16 +59,21 @@ async fn create_market(
     State(state): State<AppState>,
     AuthUser(wallet): AuthUser,
     Json(req): Json<CreateMarketRequest>,
-) -> AppResult<Json<TxResponse>> {
+) -> AppResult<Json<CreateMarketResponse>> {
     require_admin(&state, &wallet)?;
     let chain = state.require_chain()?;
 
-    let ix = chain.create_market_ix(to_u64(req.market_id)?, req.lock_ts);
+    let market_id = match req.market_id {
+        Some(id) => id,
+        None => repo::next_market_id(&state.db).await?,
+    };
+
+    let ix = chain.create_market_ix(to_u64(market_id)?, req.lock_ts);
     let tx_sig = chain.submit(&[ix]).await.map_err(AppError::Internal)?;
 
     repo::insert_market(
         &state.db,
-        req.market_id,
+        market_id,
         &chain.operator_pubkey().to_string(),
         &req.title,
         req.description.as_deref(),
@@ -71,7 +83,7 @@ async fn create_market(
     )
     .await?;
 
-    Ok(Json(TxResponse { tx_sig }))
+    Ok(Json(CreateMarketResponse { tx_sig, market_id }))
 }
 
 async fn lock_market(

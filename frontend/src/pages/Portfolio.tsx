@@ -23,6 +23,7 @@ export default function Portfolio() {
   const address = useAtomValue(walletAtom);
 
   const [balance, setBalance] = useState<string>("0");
+  const [walletBalance, setWalletBalance] = useState<string | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
   const [bets, setBets] = useState<BetHistory[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export default function Portfolio() {
     Promise.all([getBalance(session), getPositions(session), getBetHistory(session)])
       .then(([b, p, h]) => {
         setBalance(b.balance);
+        setWalletBalance(b.wallet_balance);
         setPositions(p);
         setBets(h);
       })
@@ -64,8 +66,18 @@ export default function Portfolio() {
       </div>
 
       <div className="rounded-lg border border-neutral-800 p-4">
-        <div className="text-sm text-neutral-400">Unstaked balance</div>
-        <div className="mt-1 text-2xl font-semibold">{formatSol(balance)} SOL</div>
+        <div className="flex gap-8">
+          <div>
+            <div className="text-sm text-neutral-400">Wallet balance</div>
+            <div className="mt-1 text-2xl font-semibold">
+              {walletBalance !== null ? `${formatSol(walletBalance)} SOL` : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="text-sm text-neutral-400">Polana balance</div>
+            <div className="mt-1 text-2xl font-semibold">{formatSol(balance)} SOL</div>
+          </div>
+        </div>
         <DepositForm session={session} wallet={wallet} onDone={load} />
         <WithdrawForm session={session} wallet={wallet} balance={balance} onDone={load} />
       </div>

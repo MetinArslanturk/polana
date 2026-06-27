@@ -87,7 +87,7 @@ export interface BetHistory {
 }
 
 export const getBalance = (token: string) =>
-  request<{ balance: string }>("/me/balance", authHeader(token));
+  request<{ balance: string; wallet_balance: string }>("/me/balance", authHeader(token));
 export const getPositions = (token: string) =>
   request<Position[]>("/me/positions", authHeader(token));
 export const getBetHistory = (token: string) =>
@@ -160,7 +160,6 @@ export const depositSubmit = (token: string, transaction: string) =>
 export const adminCreateMarket = (
   token: string,
   body: {
-    market_id: number;
     lock_ts: number;
     title: string;
     description?: string;
@@ -168,7 +167,7 @@ export const adminCreateMarket = (
     image_url?: string;
   },
 ) =>
-  request<{ tx_sig: string }>("/admin/markets", {
+  request<{ tx_sig: string; market_id: number }>("/admin/markets", {
     method: "POST",
     ...authHeader(token),
     body: JSON.stringify(body),

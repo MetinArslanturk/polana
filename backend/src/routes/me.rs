@@ -30,17 +30,17 @@ async fn me(State(state): State<AppState>, AuthUser(wallet): AuthUser) -> Json<V
     Json(json!({ "wallet": wallet, "is_admin": is_admin }))
 }
 
-/// `GET /me/balance` (auth) — unstaked on-chain balance in lamports (string).
+/// `GET /me/balance` (auth) — Polana unstaked balance + native wallet balance (lamports, strings).
 async fn balance(State(state): State<AppState>, AuthUser(wallet): AuthUser) -> AppResult<Json<Value>> {
     let chain = state.require_chain()?;
     let user = parse_pubkey(&wallet)?;
-    let lamports = chain
-        .get_user_balance(&user)
-        .await
-        .map_err(AppError::Internal)?
-        .map(|b| b.balance)
-        .unwrap_or(0);
-    Ok(Json(json!({ "balance": lamports.to_string() })))
+    let (polana_balance, wallet_balance) = tokio::join!(
+        chain.get_user_balance(&user),
+        chain.get_native_balance(&user),
+    );
+    let polana = polana_balance.map_err(AppError::Internal)?.map(|b| b.balance).unwrap_or(0);
+    let wallet = wallet_balance.map_err(AppError::Internal)?;
+    Ok(Json(json!({ "balance": polana.to_string(), "wallet_balance": wallet.to_string() })))
 }
 
 #[derive(Serialize)]

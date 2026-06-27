@@ -7,7 +7,7 @@
 
 use std::str::FromStr;
 
-use anchor_client::{CommitmentConfig, Instruction, Signer, Transaction};
+use anchor_client::{CommitmentConfig, Instruction, Signer, Transaction, VersionedTransaction};
 use anchor_lang::prelude::Pubkey;
 use anchor_lang::{AccountDeserialize, InstructionData, ToAccountMetas};
 use anyhow::Context;
@@ -192,6 +192,11 @@ impl ChainClient {
             .await
     }
 
+    /// Native SOL balance of any wallet address (for Portfolio display).
+    pub async fn get_native_balance(&self, pubkey: &Pubkey) -> anyhow::Result<u64> {
+        Ok(self.rpc.get_balance(pubkey).await?)
+    }
+
     /// Airdrop to a pubkey and wait for confirmation (localnet only).
     pub async fn airdrop(&self, pubkey: &Pubkey, lamports: u64) -> anyhow::Result<()> {
         let sig = self.rpc.request_airdrop(pubkey, lamports).await?;
@@ -220,13 +225,16 @@ impl ChainClient {
     }
 
     /// Submit a base64 wire-format transaction the user already signed (deposit),
-    /// confirm it, and return the signature.
+    /// confirm it, and return the signature. Accepts both legacy and versioned
+    /// (v0) transactions — wallets may return either. `VersionedTransaction`'s
+    /// wire decoding handles a legacy payload too.
     pub async fn submit_signed_tx(&self, signed_base64: &str) -> anyhow::Result<String> {
         use base64::Engine as _;
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(signed_base64)
             .context("decode signed tx")?;
-        let tx: Transaction = bincode::deserialize(&bytes).context("deserialize signed tx")?;
+        let tx: VersionedTransaction =
+            bincode::deserialize(&bytes).context("deserialize signed tx")?;
         let sig = self
             .rpc
             .send_and_confirm_transaction(&tx)
