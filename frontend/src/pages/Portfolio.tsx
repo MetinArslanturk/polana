@@ -2,14 +2,17 @@ import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  claimMarket,
   depositPrepare,
   depositSubmit,
   getBalance,
   getBetHistory,
+  getMarkets,
   getPositions,
   withdrawPrepare,
   withdrawSubmit,
   type BetHistory,
+  type Market,
   type Position,
 } from "../lib/api";
 import { formatSol, solToLamports } from "../lib/format";
@@ -25,18 +28,20 @@ export default function Portfolio() {
   const [balance, setBalance] = useState<string>("0");
   const [walletBalance, setWalletBalance] = useState<string | null>(null);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [markets, setMarkets] = useState<Map<number, Market>>(new Map());
   const [bets, setBets] = useState<BetHistory[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!session) return;
     setError(null);
-    Promise.all([getBalance(session), getPositions(session), getBetHistory(session)])
-      .then(([b, p, h]) => {
+    Promise.all([getBalance(session), getPositions(session), getBetHistory(session), getMarkets()])
+      .then(([b, p, h, m]) => {
         setBalance(b.balance);
         setWalletBalance(b.wallet_balance);
         setPositions(p);
         setBets(h);
+        setMarkets(new Map(m.map((mk) => [mk.market_id, mk])));
       })
       .catch((e: Error) => setError(e.message));
   }, [session]);
@@ -53,6 +58,20 @@ export default function Portfolio() {
       </section>
     );
   }
+
+  // Hide resolved positions you lost — there's nothing to claim or do, and the
+  // bet still appears in history below. Keep active markets and unclaimed wins.
+  const activePositions = positions.filter((p) => {
+    const m = markets.get(p.market_id);
+    if (m?.status !== "Resolved") return true;
+    const stake =
+      m.winning_side === "YES"
+        ? BigInt(p.yes_amount)
+        : m.winning_side === "NO"
+          ? BigInt(p.no_amount)
+          : 0n;
+    return stake > 0n;
+  });
 
   return (
     <section className="space-y-8">
@@ -84,18 +103,18 @@ export default function Portfolio() {
 
       <div>
         <h2 className="mb-3 font-medium">Open positions</h2>
-        {positions.length === 0 ? (
+        {activePositions.length === 0 ? (
           <Empty>No positions yet.</Empty>
         ) : (
           <ul className="grid gap-2">
-            {positions.map((p) => (
-              <li key={p.market_id} className="rounded-lg border border-neutral-800 p-3 text-sm">
-                <Link to={`/markets/${p.market_id}`} className="hover:text-neutral-100">
-                  Market #{p.market_id}
-                </Link>
-                <span className="ml-4 text-emerald-300">YES {formatSol(p.yes_amount)}</span>
-                <span className="ml-3 text-rose-300">NO {formatSol(p.no_amount)}</span>
-              </li>
+            {activePositions.map((p) => (
+              <PositionRow
+                key={p.market_id}
+                position={p}
+                market={markets.get(p.market_id)}
+                session={session}
+                onClaimed={load}
+              />
             ))}
           </ul>
         )}
@@ -129,6 +148,70 @@ export default function Portfolio() {
         )}
       </div>
     </section>
+  );
+}
+
+function PositionRow({
+  position,
+  market,
+  session,
+  onClaimed,
+}: {
+  position: Position;
+  market: Market | undefined;
+  session: string;
+  onClaimed: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const resolved = market?.status === "Resolved";
+  const winner = market?.winning_side;
+  // The user's stake on the winning side (refund markets pay both sides their own stake back).
+  const winningStake =
+    winner === "YES"
+      ? BigInt(position.yes_amount)
+      : winner === "NO"
+        ? BigInt(position.no_amount)
+        : 0n;
+  const canClaim = resolved && winningStake > 0n;
+
+  async function claim() {
+    setBusy(true);
+    setError(null);
+    try {
+      await claimMarket(session, position.market_id);
+      onClaimed();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "claim failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex items-center gap-3 rounded-lg border border-neutral-800 p-3 text-sm">
+      <Link to={`/markets/${position.market_id}`} className="hover:text-neutral-100">
+        Market #{position.market_id}
+      </Link>
+      <span className="text-emerald-300">YES {formatSol(position.yes_amount)}</span>
+      <span className="text-rose-300">NO {formatSol(position.no_amount)}</span>
+      {resolved && <span className="text-xs text-neutral-500">resolved · winner {winner}</span>}
+      {error && <span className="text-xs text-red-400">{error}</span>}
+      {canClaim && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void claim()}
+          className="ml-auto rounded-md bg-neutral-200 px-3 py-1 text-xs font-medium text-neutral-900 hover:bg-white disabled:opacity-50"
+        >
+          {busy ? "Claiming…" : "Claim winnings"}
+        </button>
+      )}
+      {resolved && !canClaim && (
+        <span className="ml-auto text-xs text-neutral-500">No winnings</span>
+      )}
+    </li>
   );
 }
 

@@ -8,8 +8,9 @@ import type { ConnectedWallet } from "../lib/wallet";
 /** The live connected wallet handle (signs messages); null when disconnected. */
 export const connectedWalletAtom = atom<ConnectedWallet | null>(null);
 
-/** Connected wallet pubkey (base58) mirror, for display; null when disconnected. */
-export const walletAtom = atom<string | null>(null);
+/** Connected wallet pubkey (base58) mirror, for display. Persisted so the
+ * logged-in UI survives reloads; the live handle is re-established silently. */
+export const walletAtom = atomWithStorage<string | null>("polana.wallet", null);
 
 /** Backend JWT session token (persisted so login survives reloads until expiry). */
 export const sessionAtom = atomWithStorage<string | null>("polana.session", null);

@@ -53,6 +53,18 @@ export function listWallets(): readonly Wallet[] {
     .filter((w) => StandardConnect in w.features && SolanaSignMessage in w.features);
 }
 
+/** Subscribe to wallet (un)registration; returns an unsubscribe function. Wallets
+ * register asynchronously after page load, so callers retry reconnect on change. */
+export function onWalletsChange(cb: () => void): () => void {
+  const { on } = getWallets();
+  const offReg = on("register", cb);
+  const offUnreg = on("unregister", cb);
+  return () => {
+    offReg();
+    offUnreg();
+  };
+}
+
 /** Connect to a wallet and return a handle bound to its first account. */
 export async function connectWallet(wallet: Wallet): Promise<ConnectedWallet> {
   const connect = (wallet.features as StandardConnectFeature)[StandardConnect];
@@ -60,6 +72,31 @@ export async function connectWallet(wallet: Wallet): Promise<ConnectedWallet> {
   const account = accounts[0];
   if (!account) throw new Error("wallet returned no accounts");
 
+  return bindAccount(wallet, account);
+}
+
+/**
+ * Re-establish the live wallet handle for an already-authorized `address` without
+ * prompting the user (used on page load to restore a persisted session). Tries a
+ * silent `connect({ silent: true })` on each discovered wallet and returns the
+ * handle whose account matches `address`, or null if none can reconnect silently.
+ */
+export async function silentReconnect(address: string): Promise<ConnectedWallet | null> {
+  for (const wallet of listWallets()) {
+    const connect = (wallet.features as StandardConnectFeature)[StandardConnect];
+    try {
+      const { accounts } = await connect.connect({ silent: true });
+      const account = accounts.find((a) => a.address === address);
+      if (account) return bindAccount(wallet, account);
+    } catch {
+      // wallet declined silent connect or doesn't support it — try the next one
+    }
+  }
+  return null;
+}
+
+/** Build a `ConnectedWallet` handle bound to a specific wallet account. */
+function bindAccount(wallet: Wallet, account: Wallet["accounts"][number]): ConnectedWallet {
   const signFeature = (wallet.features as SolanaSignMessageFeature)[SolanaSignMessage];
 
   // Optional: transaction signing (for deposits). Not all message-signers support it.

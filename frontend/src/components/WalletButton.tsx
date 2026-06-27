@@ -1,13 +1,20 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authNonce, authVerify } from "../lib/api";
-import { connectWallet, listWallets, signTextBase58 } from "../lib/wallet";
+import {
+  connectWallet,
+  listWallets,
+  onWalletsChange,
+  signTextBase58,
+  silentReconnect,
+} from "../lib/wallet";
 import { shortAddress } from "../lib/format";
 import { connectedWalletAtom, sessionAtom, walletAtom } from "../state/atoms";
 import type { Wallet } from "@wallet-standard/base";
 
 export default function WalletButton() {
-  const [connected, setConnected] = useAtom(connectedWalletAtom);
+  const connected = useAtomValue(connectedWalletAtom);
+  const setConnected = useSetAtom(connectedWalletAtom as any);
   const setWallet = useSetAtom(walletAtom);
   const [session, setSession] = useAtom(sessionAtom);
   const address = useAtomValue(walletAtom);
@@ -15,6 +22,25 @@ export default function WalletButton() {
   const [picker, setPicker] = useState<readonly Wallet[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // On load, restore the live wallet handle for a persisted session without
+  // prompting (so deposits/withdrawals/bets work after a refresh). Wallets
+  // register asynchronously, so retry whenever the wallet list changes.
+  useEffect(() => {
+    if (!session || !address || connected) return;
+    const wanted = address;
+    let cancelled = false;
+    async function tryReconnect() {
+      const cw = await silentReconnect(wanted);
+      if (cw && !cancelled) setConnected(cw);
+    }
+    void tryReconnect();
+    const off = onWalletsChange(() => void tryReconnect());
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [session, address, connected, setConnected]);
 
   // Full SIWS login: connect → /auth/nonce → sign → /auth/verify → store JWT.
   async function login(wallet: Wallet) {
