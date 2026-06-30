@@ -278,9 +278,14 @@ Each folder gets its own README describing how to build/run/test it.
 
 ### Phase 8 — Hardening (stretch)
 - [ ] Migrate asset from SOL → USDC (SPL token, ATAs, Token CPIs)
-- [ ] Protocol fee enabled & tested
-- [ ] Integration tests via Surfpool; basic CI
-- [ ] Deploy to devnet; documented runbook
+- [x] Protocol fee enabled & tested (on-chain accrual at resolve + admin `collect_fees`
+      sweep; LiteSVM `protocol_fee_taken_off_the_top_and_collected`; backend `FEE_BPS`
+      + `/admin/fees[/collect]`; proven end-to-end on Surfpool with `FEE_BPS=500`)
+- [x] Integration tests via Surfpool; basic CI (`scripts/surfpool-integration.sh` runs the
+      full flow on a headless Surfnet; `.github/workflows/ci.yml` = frontend/backend/contract jobs)
+- [ ] Deploy to devnet; documented runbook — **runbook + one-command script done & validated dry**
+      (`DEPLOY.md`, `scripts/deploy-devnet.sh`); the live public-cluster deploy is the operator's
+      step (needs ~5 SOL on the deploy keypair — devnet airdrop was rate-limited here, not executed)
 
 ---
 
@@ -302,6 +307,32 @@ Each folder gets its own README describing how to build/run/test it.
 
 > Append newest entries at the top. One short entry per iteration: date, what changed, what's next.
 
+- **2026-06-30** — **Phase 8 (partial): protocol fee, Surfpool integration, CI, devnet runbook.**
+  Did 3 of the 4 stretch items (USDC migration deferred).
+  **(1) Protocol fee enabled & tested.** Added `Config.fees_accrued`; `resolve_market` now takes
+  the fee off the top (`fee = total_pool·fee_bps/10000`, **only** on a real market — refunds charge
+  nothing) and sets `payout_remaining = total_pool − fee`, accruing the fee into `Config`. New admin
+  `collect_fees(amount)` ix sweeps accrued fees vault→recipient via the vault PDA (bounded by
+  `fees_accrued`, so it can never touch user/market funds). `claim`'s fee math is unchanged and stays
+  consistent. The vault invariant gained a `+ fees_accrued` term. LiteSVM:
+  `protocol_fee_taken_off_the_top_and_collected` (5%: accrual, payout = pool−fee, over-collect
+  rejected, non-admin rejected, sweep to treasury) — **9 → 10 LiteSVM tests green**. Backend: `FEE_BPS`
+  env → `ChainConfig.fee_bps` → `ensure_initialized`; `collect_fees_ix` + `get_config`; admin
+  `GET /admin/fees` + `POST /admin/fees/collect`. e2e example is now fee-aware (computes expected
+  payout from on-chain `fee_bps`, exercises `collect_fees`). IDL regenerated (`idl/polana.{json,ts}`).
+  **(2) Surfpool integration + CI.** `scripts/surfpool-integration.sh` boots a headless offline
+  Surfnet, deploys, funds an operator, and runs the full flow with `FEE_BPS=500` — **ran green**
+  (0.15 SOL fee accrued + collected). `.github/workflows/ci.yml`: frontend (oxlint/oxfmt/build),
+  backend (`SQLX_OFFLINE` check + clippy `-D warnings` + test), contract (install Solana+Anchor →
+  `anchor build` → LiteSVM tests). Dropped `cargo fmt --check` from backend CI (pre-existing code
+  isn't rustfmt-default-clean; out of scope to reformat). Frontend/backend job commands verified
+  locally; YAML validated.
+  **(3) Devnet deploy.** `scripts/deploy-devnet.sh` (build → mainnet-guard → declare_id↔keypair check
+  → balance/airdrop → deploy/upgrade) + `DEPLOY.md` runbook (program + backend + frontend + fee ops +
+  smoke test + rollback). The **live deploy was not executed** — the deploy keypair has 1 SOL on
+  devnet and a fresh deploy needs ~5 SOL; devnet airdrop was rate-limited. Note in DEPLOY.md: the new
+  `fees_accrued` field means an old `Config` can't deserialize → use a fresh program id on devnet.
+  Next: remaining Phase 8 — **USDC migration** + the live devnet deploy when the keypair is funded.
 - **2026-06-26** — **Fix: signed commands are now human-readable UTF-8 text (wallet compat).**
   Wallets refuse `signMessage` on raw binary / transaction-looking payloads ("You cannot sign
   solana transactions using sign message"), which broke the bet/withdraw flows (SIWS worked

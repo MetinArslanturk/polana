@@ -54,7 +54,7 @@ backend/
       auth.rs         # POST /auth/nonce , POST /auth/verify
       markets.rs      # GET /markets , GET /markets/:id
       me.rs           # GET /me , /me/balance , /me/positions , /me/bets , POST /me/claim/:id (auth)
-      admin.rs        # POST /admin/markets[/:id/lock|/resolve] (admin only)
+      admin.rs        # POST /admin/markets[/:id/lock|/resolve] + /admin/fees[/collect] (admin only)
       bets.rs         # POST /bets/prepare , POST /bets (signed command flow)
       withdrawals.rs  # POST /withdrawals/prepare , POST /withdrawals
       deposits.rs     # POST /deposits/prepare (unsigned tx) , /deposits/submit (signed)
@@ -84,8 +84,9 @@ items, e.g. `Config::rpc_url`).
 ## Configuration
 
 `Config::from_env()` loads `.env` first. Required now: `DATABASE_URL`, `JWT_SECRET`. Optional:
-`HOST`/`PORT` (defaults), `ADMIN_PUBKEYS` (comma-separated base58). `RPC_URL`/`PROGRAM_ID`/
-`OPERATOR_KEYPAIR` land in Phase 3 (still `Option`). `.env` and `*.keypair.json` are gitignored —
+`HOST`/`PORT` (defaults), `ADMIN_PUBKEYS` (comma-separated base58), `FEE_BPS` (protocol fee, 0–1000,
+default 0 — applied only at the program's first `initialize`). `RPC_URL`/`PROGRAM_ID`/
+`OPERATOR_KEYPAIR` enable the chain layer. `.env` and `*.keypair.json` are gitignored —
 **never commit secrets**.
 
 ## Auth (SIWS → JWT)

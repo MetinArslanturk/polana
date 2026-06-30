@@ -32,4 +32,6 @@ pub enum PolanaError {
     InvalidCommand,
     #[msg("Nothing to claim for this position")]
     NothingToClaim,
+    #[msg("Requested fee amount exceeds the accrued protocol fees")]
+    InsufficientFees,
 }

@@ -3,13 +3,13 @@
 
 use axum::{
     extract::{Path, State},
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AuthUser;
-use crate::chain::{side_from_str, side_to_str};
+use crate::chain::{parse_pubkey, side_from_str, side_to_str};
 use crate::error::{AppError, AppResult};
 use crate::repo;
 use crate::state::AppState;
@@ -25,6 +25,8 @@ pub fn routes() -> Router<AppState> {
         .route("/admin/markets", post(create_market))
         .route("/admin/markets/:id/lock", post(lock_market))
         .route("/admin/markets/:id/resolve", post(resolve_market))
+        .route("/admin/fees", get(get_fees))
+        .route("/admin/fees/collect", post(collect_fees))
 }
 
 fn require_admin(state: &AppState, wallet: &str) -> AppResult<()> {
@@ -122,6 +124,66 @@ async fn resolve_market(
 
     let now = chrono::Utc::now().timestamp();
     repo::set_market_resolved(&state.db, market_id, side_to_str(side), now).await?;
+
+    Ok(Json(TxResponse { tx_sig }))
+}
+
+#[derive(Serialize)]
+struct FeesResponse {
+    /// Configured protocol fee in basis points.
+    fee_bps: u16,
+    /// Accrued-but-uncollected fees, in lamports (string; money is never a float).
+    fees_accrued: String,
+}
+
+/// Read the on-chain protocol fee config (rate + accrued amount).
+async fn get_fees(
+    State(state): State<AppState>,
+    AuthUser(wallet): AuthUser,
+) -> AppResult<Json<FeesResponse>> {
+    require_admin(&state, &wallet)?;
+    let chain = state.require_chain()?;
+
+    let config = chain
+        .get_config()
+        .await
+        .map_err(AppError::Internal)?
+        .ok_or_else(|| AppError::ServiceUnavailable("program not initialized".into()))?;
+
+    Ok(Json(FeesResponse {
+        fee_bps: config.fee_bps,
+        fees_accrued: config.fees_accrued.to_string(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct CollectFeesRequest {
+    /// Lamports to sweep (string). Must not exceed the accrued total.
+    amount: String,
+    /// Destination wallet (base58). Defaults to the operator wallet if omitted.
+    recipient: Option<String>,
+}
+
+/// Sweep accrued protocol fees from the vault to a recipient (admin only).
+async fn collect_fees(
+    State(state): State<AppState>,
+    AuthUser(wallet): AuthUser,
+    Json(req): Json<CollectFeesRequest>,
+) -> AppResult<Json<TxResponse>> {
+    require_admin(&state, &wallet)?;
+    let chain = state.require_chain()?;
+
+    let amount: u64 = req
+        .amount
+        .parse()
+        .map_err(|_| AppError::BadRequest("amount must be a u64 lamport string".into()))?;
+    let recipient = match req.recipient.as_deref() {
+        Some(r) => parse_pubkey(r)?,
+        None => chain.operator_pubkey(),
+    };
+
+    let ix = chain.collect_fees_ix(&recipient, amount);
+    let tx_sig = chain.submit(&[ix]).await.map_err(AppError::Internal)?;
 
     Ok(Json(TxResponse { tx_sig }))
 }

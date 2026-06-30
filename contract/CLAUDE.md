@@ -65,11 +65,17 @@ before `cargo test`** when the program changed. First build fetches the pinned s
 
 ## Status
 
-**Phase 1 — Program core complete.** All accounts and 8 instructions implemented; hardened
+**Phase 1 — Program core complete.** All accounts and 9 instructions implemented; hardened
 ed25519 command verification (`src/command.rs`) for `place_bet`/`withdraw` (Instructions-sysvar
 introspection + per-user `nonce` + `expiry`); parimutuel payout (`u128`, `checked_*`) with the
-no-winning-side refund rule. 8 LiteSVM tests in `tests/flow.rs` cover the happy path, the refund
-edge case, and every command guard. IDL committed to `idl/`.
+no-winning-side refund rule. 10 LiteSVM tests in `tests/flow.rs` cover the happy path, the refund
+edge case, the protocol fee, and every command guard. IDL committed to `idl/`.
+
+**Phase 8 (partial) — protocol fee.** `Config.fees_accrued` + `collect_fees(amount)` (admin-only,
+vault→recipient via the vault PDA, bounded by `fees_accrued`). `resolve_market` takes the fee off
+the top (`total_pool·fee_bps/10000`, **skipped on refunds**) and sets `payout_remaining` to the
+distributable pool; `claim`'s fee math is unchanged and stays consistent. The vault invariant now
+includes `+ Config.fees_accrued`. Fee proven on Surfpool via `scripts/surfpool-integration.sh`.
 
 Key implementation notes for future work:
 - **Vault** is a *system-owned* PDA (`["vault"]`) holding lamports only — never a data account.

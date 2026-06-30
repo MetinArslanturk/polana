@@ -22,6 +22,8 @@ pub struct Config {
     pub program_id: Option<String>,
     /// Path to the operator keypair JSON (the on-chain authority).
     pub operator_keypair: Option<String>,
+    /// Protocol fee in basis points applied at `initialize` (CLAUDE.md §3). 0 = off.
+    pub fee_bps: u16,
 }
 
 /// Chain settings, present only when all three chain env vars are set.
@@ -29,6 +31,9 @@ pub struct ChainConfig {
     pub rpc_url: String,
     pub program_id: String,
     pub operator_keypair: String,
+    /// Protocol fee in basis points used when the program is first initialized
+    /// (CLAUDE.md §3). Defaults to 0; only takes effect at `initialize`.
+    pub fee_bps: u16,
 }
 
 impl Config {
@@ -39,6 +44,7 @@ impl Config {
                 rpc_url: rpc_url.clone(),
                 program_id: program_id.clone(),
                 operator_keypair: operator_keypair.clone(),
+                fee_bps: self.fee_bps,
             }),
             _ => None,
         }
@@ -71,6 +77,13 @@ impl Config {
             .filter(|s| !s.is_empty())
             .collect();
 
+        let fee_bps: u16 = std::env::var("FEE_BPS")
+            .ok()
+            .map(|v| v.parse())
+            .transpose()
+            .context("FEE_BPS must be a number of basis points (0–1000)")?
+            .unwrap_or(0);
+
         Ok(Self {
             bind_addr,
             database_url,
@@ -79,6 +92,7 @@ impl Config {
             rpc_url: std::env::var("RPC_URL").ok(),
             program_id: std::env::var("PROGRAM_ID").ok(),
             operator_keypair: std::env::var("OPERATOR_KEYPAIR").ok(),
+            fee_bps,
         })
     }
 }

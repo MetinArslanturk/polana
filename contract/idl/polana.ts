@@ -140,6 +140,82 @@ export type Polana = {
       ]
     },
     {
+      "name": "collectFees",
+      "docs": [
+        "Admin sweeps accrued protocol fees from the vault to a recipient."
+      ],
+      "discriminator": [
+        164,
+        152,
+        207,
+        99,
+        30,
+        186,
+        19,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "recipient",
+          "writable": true
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "createMarket",
       "docs": [
         "Admin creates a new binary market (Open)."
@@ -604,6 +680,7 @@ export type Polana = {
         },
         {
           "name": "config",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -900,6 +977,11 @@ export type Polana = {
       "code": 6014,
       "name": "nothingToClaim",
       "msg": "Nothing to claim for this position"
+    },
+    {
+      "code": 6015,
+      "name": "insufficientFees",
+      "msg": "Requested fee amount exceeds the accrued protocol fees"
     }
   ],
   "types": [
@@ -928,9 +1010,19 @@ export type Polana = {
           {
             "name": "feeBps",
             "docs": [
-              "Protocol fee in basis points (0 in v1; see CLAUDE.md §3)."
+              "Protocol fee in basis points (CLAUDE.md §3). Taken off the top of a",
+              "resolved market's pool before the winning side is paid out."
             ],
             "type": "u16"
+          },
+          {
+            "name": "feesAccrued",
+            "docs": [
+              "Lamports of protocol fee accrued (at resolve) and sitting in the vault,",
+              "awaiting `collect_fees`. Part of the vault invariant (see CLAUDE.md §3):",
+              "`vault == Σ user_balances + Σ unresolved pools + Σ resolved payout_remaining + fees_accrued`."
+            ],
+            "type": "u64"
           },
           {
             "name": "bump",

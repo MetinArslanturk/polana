@@ -23,8 +23,13 @@ pub struct Config {
     pub admin: Pubkey,
     /// Authority that submits balance-mutating txs on users' behalf.
     pub operator: Pubkey,
-    /// Protocol fee in basis points (0 in v1; see CLAUDE.md §3).
+    /// Protocol fee in basis points (CLAUDE.md §3). Taken off the top of a
+    /// resolved market's pool before the winning side is paid out.
     pub fee_bps: u16,
+    /// Lamports of protocol fee accrued (at resolve) and sitting in the vault,
+    /// awaiting `collect_fees`. Part of the vault invariant (see CLAUDE.md §3):
+    /// `vault == Σ user_balances + Σ unresolved pools + Σ resolved payout_remaining + fees_accrued`.
+    pub fees_accrued: u64,
     /// Bump for the Config PDA.
     pub bump: u8,
     /// Bump for the Vault PDA (used to sign vault → user transfers).

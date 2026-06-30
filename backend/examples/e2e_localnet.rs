@@ -33,12 +33,18 @@ async fn main() -> anyhow::Result<()> {
         rpc_url: std::env::var("RPC_URL")?,
         program_id: std::env::var("PROGRAM_ID")?,
         operator_keypair: std::env::var("OPERATOR_KEYPAIR")?,
+        fee_bps: std::env::var("FEE_BPS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
     };
     let chain = ChainClient::new(&cfg)?;
     println!("operator {} / program {}", chain.operator_pubkey(), chain.program_id());
 
     chain.health_check().await?;
     chain.ensure_initialized().await?;
+
+    // The protocol fee is whatever the program was initialized with (FEE_BPS).
+    // Everything below is computed from it so the e2e is correct at any setting.
+    let fee_bps = chain.get_config().await?.expect("config initialized").fee_bps;
+    println!("fee_bps = {fee_bps}");
 
     let now = chrono::Utc::now().timestamp();
     let lock_ts = now + 3600;
@@ -85,9 +91,13 @@ async fn main() -> anyhow::Result<()> {
     chain.submit(&[chain.resolve_market_ix(market_id, Side::Yes)]).await?;
 
     println!("== claim (operator on behalf of winner)");
+    // Parimutuel: the 3 SOL pool minus the protocol fee goes to the sole winner.
+    let pool = 3 * SOL;
+    let fee = (pool as u128 * fee_bps as u128 / 10_000) as u64;
+    let expected_payout = pool - fee;
     chain.submit(&[chain.claim_ix(&alice.pubkey(), market_id)]).await?;
     let alice_bal = chain.get_user_balance(&alice.pubkey()).await?.unwrap().balance;
-    assert_eq!(alice_bal, 3 * SOL, "winner takes the whole 3 SOL pool");
+    assert_eq!(alice_bal, expected_payout, "winner takes the pool minus the fee");
     assert!(
         chain.get_position(market_id, &alice.pubkey()).await?.is_none(),
         "position closed on claim"
@@ -98,9 +108,18 @@ async fn main() -> anyhow::Result<()> {
         "loser claim should fail (NothingToClaim)"
     );
 
+    // The fee accrued at resolve; sweep it to the operator treasury (when set).
+    let accrued = chain.get_config().await?.unwrap().fees_accrued;
+    assert_eq!(accrued, fee, "fee accrued at resolve");
+    if fee > 0 {
+        println!("== collect_fees ({fee} lamports)");
+        chain.submit(&[chain.collect_fees_ix(&chain.operator_pubkey(), fee)]).await?;
+        assert_eq!(chain.get_config().await?.unwrap().fees_accrued, 0, "fees swept");
+    }
+
     println!("== withdraw (signed command)");
     let nonce = chain.get_user_nonce(&alice.pubkey()).await?;
-    let amount = 3 * SOL;
+    let amount = expected_payout;
     let msg = chain.withdraw_command_message(&alice.pubkey(), amount, nonce, expiry);
     let sig = sign_command(&alice, &msg);
     chain

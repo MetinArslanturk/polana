@@ -22,6 +22,8 @@ pub struct ChainClient {
     rpc: RpcClient,
     operator: Keypair,
     program_id: Pubkey,
+    /// Protocol fee (bps) written to `Config` the first time `initialize` runs.
+    fee_bps: u16,
 }
 
 // --- PDA helpers (mirror the program seeds, CLAUDE.md §5) ---
@@ -104,6 +106,7 @@ impl ChainClient {
             rpc,
             operator,
             program_id,
+            fee_bps: cfg.fee_bps,
         })
     }
 
@@ -144,8 +147,10 @@ impl ChainClient {
     }
 
     /// Ensure the program's singleton `Config` exists; if not, initialize it with
-    /// the operator as both operator and admin (fee 0). Idempotent — safe to call
-    /// every startup. Requires the program to be deployed.
+    /// the operator as both operator and admin and the configured `FEE_BPS`.
+    /// Idempotent — safe to call every startup. Requires the program to be
+    /// deployed. NOTE: the fee is only set at first init; changing `FEE_BPS`
+    /// afterward has no effect without re-initializing (a fresh program).
     pub async fn ensure_initialized(&self) -> anyhow::Result<()> {
         let cfg_pda = config_pda(&self.program_id);
         if self
@@ -157,9 +162,14 @@ impl ChainClient {
             return Ok(());
         }
         let operator = self.operator.pubkey();
-        let sig = self.submit(&[self.initialize_ix(&operator, 0)]).await?;
-        tracing::info!(%sig, "program initialized (operator is admin, fee 0 bps)");
+        let sig = self.submit(&[self.initialize_ix(&operator, self.fee_bps)]).await?;
+        tracing::info!(%sig, fee_bps = self.fee_bps, "program initialized (operator is admin)");
         Ok(())
+    }
+
+    /// Read the program's singleton `Config` (fee settings, accrued fees).
+    pub async fn get_config(&self) -> anyhow::Result<Option<polana::state::Config>> {
+        self.fetch_account(&config_pda(&self.program_id)).await
     }
 
     /// The user's current on-chain command nonce (0 if they have no balance account yet).
@@ -380,6 +390,23 @@ impl ChainClient {
             }
             .to_account_metas(None),
             data: polana::instruction::Claim { market_id }.data(),
+        }
+    }
+
+    /// Admin sweeps accrued protocol fees from the vault to `recipient`. The
+    /// operator is the on-chain admin (see `ensure_initialized`), so it signs.
+    pub fn collect_fees_ix(&self, recipient: &Pubkey, amount: u64) -> Instruction {
+        Instruction {
+            program_id: self.program_id,
+            accounts: polana::accounts::CollectFees {
+                admin: self.operator.pubkey(),
+                config: config_pda(&self.program_id),
+                vault: vault_pda(&self.program_id),
+                recipient: *recipient,
+                system_program: anchor_lang::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: polana::instruction::CollectFees { amount }.data(),
         }
     }
 

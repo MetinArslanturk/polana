@@ -17,6 +17,7 @@ async fn main() -> anyhow::Result<()> {
         rpc_url: std::env::var("RPC_URL")?,
         program_id: std::env::var("PROGRAM_ID")?,
         operator_keypair: std::env::var("OPERATOR_KEYPAIR")?,
+        fee_bps: std::env::var("FEE_BPS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
     };
     let chain = ChainClient::new(&cfg)?;
     let user: Keypair = read_keypair_file(std::env::var("USER_KEYPAIR")?)

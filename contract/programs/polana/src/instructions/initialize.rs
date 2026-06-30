@@ -36,6 +36,7 @@ pub fn handler(
     config.admin = admin;
     config.operator = operator;
     config.fee_bps = fee_bps;
+    config.fees_accrued = 0;
     config.bump = ctx.bumps.config;
     config.vault_bump = vault_bump;
 

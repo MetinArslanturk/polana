@@ -16,7 +16,7 @@ use solana_signer::Signer;
 use solana_transaction::versioned::VersionedTransaction;
 
 use polana::command::{build_command_message, CommandAction};
-use polana::state::{Market, MarketStatus, Side, UserBalance};
+use polana::state::{Config, Market, MarketStatus, Side, UserBalance};
 
 const SOL: u64 = 1_000_000_000;
 const NOW: i64 = 1_700_000_000;
@@ -107,7 +107,7 @@ fn ed25519_ix(signer: &Keypair, message: &[u8]) -> Instruction {
 // Instruction builders
 // ---------------------------------------------------------------------------
 
-fn initialize_ix(payer: &Pubkey, operator: &Pubkey, admin: &Pubkey) -> Instruction {
+fn initialize_ix(payer: &Pubkey, operator: &Pubkey, admin: &Pubkey, fee_bps: u16) -> Instruction {
     Instruction {
         program_id: polana::ID,
         accounts: polana::accounts::Initialize {
@@ -119,9 +119,24 @@ fn initialize_ix(payer: &Pubkey, operator: &Pubkey, admin: &Pubkey) -> Instructi
         data: polana::instruction::Initialize {
             operator: *operator,
             admin: *admin,
-            fee_bps: 0,
+            fee_bps,
         }
         .data(),
+    }
+}
+
+fn collect_fees_ix(admin: &Pubkey, recipient: &Pubkey, amount: u64) -> Instruction {
+    Instruction {
+        program_id: polana::ID,
+        accounts: polana::accounts::CollectFees {
+            admin: *admin,
+            config: config_pda(),
+            vault: vault_pda(),
+            recipient: *recipient,
+            system_program: anchor_lang::system_program::ID,
+        }
+        .to_account_metas(None),
+        data: polana::instruction::CollectFees { amount }.data(),
     }
 }
 
@@ -257,6 +272,10 @@ fn read_market(svm: &LiteSVM, market_id: u64) -> Market {
     let acc = svm.get_account(&market_pda(market_id)).expect("market account");
     Market::try_deserialize(&mut acc.data.as_slice()).expect("deserialize Market")
 }
+fn read_config(svm: &LiteSVM) -> Config {
+    let acc = svm.get_account(&config_pda()).expect("config account");
+    Config::try_deserialize(&mut acc.data.as_slice()).expect("deserialize Config")
+}
 
 fn vault_balance(svm: &LiteSVM) -> u64 {
     svm.get_account(&vault_pda()).map(|a| a.lamports).unwrap_or(0)
@@ -276,15 +295,17 @@ fn market_liability(svm: &LiteSVM, market_id: u64) -> u64 {
     }
 }
 /// The core safety invariant (CLAUDE.md §3): the vault holds exactly the sum of
-/// everyone's unstaked balance plus every market's outstanding liability.
+/// everyone's unstaked balance, every market's outstanding liability, and the
+/// accrued-but-uncollected protocol fees.
 fn assert_invariant(svm: &LiteSVM, users: &[&Pubkey], markets: &[u64]) {
     let vault = vault_balance(svm);
     let balances: u64 = users.iter().map(|u| user_balance(svm, u)).sum();
     let liabilities: u64 = markets.iter().map(|m| market_liability(svm, *m)).sum();
+    let fees = read_config(svm).fees_accrued;
     assert_eq!(
         vault,
-        balances + liabilities,
-        "vault invariant broken: vault={vault} balances={balances} liabilities={liabilities}"
+        balances + liabilities + fees,
+        "vault invariant broken: vault={vault} balances={balances} liabilities={liabilities} fees={fees}"
     );
 }
 
@@ -299,6 +320,11 @@ struct Env {
 }
 
 fn setup() -> Env {
+    setup_with_fee(0)
+}
+
+/// Same as [`setup`] but initializes `Config` with a non-zero protocol fee.
+fn setup_with_fee(fee_bps: u16) -> Env {
     let mut svm = LiteSVM::new();
     svm.add_program(polana::ID, include_bytes!("../../../target/deploy/polana.so")).unwrap();
 
@@ -315,7 +341,7 @@ fn setup() -> Env {
     }
 
     let payer_pk = payer.pubkey();
-    let ix = initialize_ix(&payer_pk, &operator.pubkey(), &admin.pubkey());
+    let ix = initialize_ix(&payer_pk, &operator.pubkey(), &admin.pubkey(), fee_bps);
     let p = payer.insecure_clone();
     ok(&mut svm, &p, &[ix], &[&p]);
 
@@ -416,6 +442,76 @@ fn happy_path_two_sided_market() {
     // garbage-collected at 0 lamports, which is expected.
     let vault_after = vault_lamports(&env.svm);
     assert_eq!(vault_before - vault_after, amount);
+}
+
+#[test]
+fn protocol_fee_taken_off_the_top_and_collected() {
+    // 5% fee. alice 3 SOL YES, bob 1 SOL NO, pool = 4 SOL; resolve YES.
+    // fee = 4 SOL * 500 / 10_000 = 0.2 SOL; distributable = 3.8 SOL to the sole winner.
+    let mut env = setup_with_fee(500);
+    let market_id = 10;
+    let admin = env.admin.insecure_clone();
+    let operator = env.operator.insecure_clone();
+    ok(&mut env.svm, &admin, &[create_market_ix(&admin.pubkey(), market_id, FUTURE)], &[&admin]);
+
+    let alice = new_funded_user(&mut env, 3 * SOL);
+    let bob = new_funded_user(&mut env, 1 * SOL);
+    let users = [&alice.pubkey(), &bob.pubkey()];
+    let markets = [market_id];
+
+    for (user, side, amount) in [(&alice, Side::Yes, 3 * SOL), (&bob, Side::No, 1 * SOL)] {
+        let msg = build_command_message(CommandAction::Bet, &user.pubkey(), market_id, Some(side), amount, 0, FUTURE);
+        ok(
+            &mut env.svm,
+            &operator,
+            &[ed25519_ix(user, &msg), place_bet_ix(&operator.pubkey(), &user.pubkey(), market_id, side, amount, 0, FUTURE)],
+            &[&operator],
+        );
+    }
+
+    ok(&mut env.svm, &admin, &[lock_ix(&admin.pubkey(), market_id)], &[&admin]);
+    ok(&mut env.svm, &admin, &[resolve_ix(&admin.pubkey(), market_id, Side::Yes)], &[&admin]);
+
+    let fee = 4 * SOL * 500 / 10_000; // 0.2 SOL
+    let distributable = 4 * SOL - fee;
+    // Fee accrued at resolve; only the distributable pool is owed to claimers.
+    assert_eq!(read_config(&env.svm).fees_accrued, fee);
+    assert_eq!(read_market(&env.svm, market_id).payout_remaining, distributable);
+    assert_invariant(&env.svm, &users, &markets); // pool → payout_remaining + fees
+
+    // alice (sole winner) gets the distributable pool, not the full 4 SOL.
+    ok(&mut env.svm, &operator, &[claim_ix(&operator.pubkey(), &alice.pubkey(), market_id)], &[&operator]);
+    assert_eq!(read_balance(&env.svm, &alice.pubkey()).balance, distributable);
+    assert_eq!(read_market(&env.svm, market_id).payout_remaining, 0);
+    assert_invariant(&env.svm, &users, &markets);
+
+    // Collecting more than accrued is rejected.
+    let treasury = Keypair::new();
+    env.svm.expire_blockhash();
+    err_contains(
+        &mut env.svm,
+        &admin,
+        &[collect_fees_ix(&admin.pubkey(), &treasury.pubkey(), fee + 1)],
+        &[&admin],
+        "InsufficientFees",
+    );
+
+    // A non-admin cannot collect fees.
+    let imposter = Keypair::new();
+    env.svm.airdrop(&imposter.pubkey(), 10 * SOL).unwrap();
+    err_contains(
+        &mut env.svm,
+        &imposter,
+        &[collect_fees_ix(&imposter.pubkey(), &treasury.pubkey(), fee)],
+        &[&imposter],
+        "Unauthorized",
+    );
+
+    // Admin sweeps the fee to the treasury; fees_accrued drops to 0.
+    ok(&mut env.svm, &admin, &[collect_fees_ix(&admin.pubkey(), &treasury.pubkey(), fee)], &[&admin]);
+    assert_eq!(env.svm.get_account(&treasury.pubkey()).unwrap().lamports, fee);
+    assert_eq!(read_config(&env.svm).fees_accrued, 0);
+    assert_invariant(&env.svm, &users, &markets);
 }
 
 #[test]

@@ -1,0 +1,81 @@
+name: CI
+
+# Basic CI (CLAUDE.md §9, Phase 8): lint + build + test each workspace.
+# - frontend: oxlint / oxfmt / vite build
+# - backend:  offline cargo check + clippy + test (no DB needed; .sqlx cache)
+# - contract: anchor build + LiteSVM unit tests (installs Solana + Anchor)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run build
+
+  backend:
+    name: backend (check + clippy + test)
+    runs-on: ubuntu-latest
+    # The crate is compile-time-checked against the committed .sqlx cache, so no
+    # database is needed in CI.
+    env:
+      SQLX_OFFLINE: "true"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - run: cargo check --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  contract:
+    name: contract (anchor build + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contract
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml in /contract pins the channel; rustup auto-installs it.
+      - uses: dtolnay/rust-toolchain@1.89.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contract
+      - name: Install Solana CLI (Agave)
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Install Anchor CLI
+        run: cargo install --git https://github.com/coral-xyz/anchor --tag v1.0.1 anchor-cli --locked
+      - name: anchor build
+        run: NO_DNA=1 anchor build
+      - name: LiteSVM unit tests
+        run: cargo test --manifest-path programs/polana/Cargo.toml

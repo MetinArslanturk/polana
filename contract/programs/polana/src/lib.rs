@@ -71,4 +71,9 @@ pub mod polana {
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64, nonce: u64, expiry: i64) -> Result<()> {
         instructions::withdraw::handler(ctx, amount, nonce, expiry)
     }
+
+    /// Admin sweeps accrued protocol fees from the vault to a recipient.
+    pub fn collect_fees(ctx: Context<CollectFees>, amount: u64) -> Result<()> {
+        instructions::collect_fees::handler(ctx, amount)
+    }
 }
